@@ -1,4 +1,4 @@
-var version = 'v7:2:4';
+var version = 'v8:0:0';
 
 self.addEventListener("install", function (event) {
 	self.skipWaiting();

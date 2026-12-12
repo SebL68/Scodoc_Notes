@@ -34,7 +34,7 @@
 
 	$Config = new stdClass();
 
-		$Config->passerelle_version = '7:2:4';
+		$Config->passerelle_version = '8:0:0';
 
 /***********************/
 /* Options d'affichage */
