@@ -40,6 +40,11 @@
 	--releve-fond-titre-sae: #ffc828;
 	--releve-secondaire: #fec;
 	--releve-surlignage: #e8ff8478;
+
+	/* Couleurs sémantiques (notes, décisions, absences) */
+	--releve-succes: #0a7d43;
+	--releve-alerte: #b26a00;
+	--releve-danger: #c62828;
 }
 
 .dark {
@@ -78,6 +83,11 @@
 	--releve-fond-titre-sae: #002e2e;
 	--releve-secondaire: #332200;
 	--releve-surlignage: #e9ff8578;
+
+	/* Couleurs sémantiques (notes, décisions, absences) */
+	--releve-succes: #3ddc84;
+	--releve-alerte: #ffb74d;
+	--releve-danger: #ff6e6e;
 }
 
 /*******************************/

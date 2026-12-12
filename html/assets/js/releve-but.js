@@ -13,12 +13,13 @@ class releveBUT extends HTMLElement {
 		this.shadow.innerHTML = this.template();
 
 		/* Style du module */
+		const cssV = window.releveButCssV ? "?v=" + window.releveButCssV : "";	/* Versionnage optionnel (passerelle) ; vide sous Scodoc */
 		const styles = document.createElement('link');
 		styles.setAttribute('rel', 'stylesheet');
 		if (location.href.split("/")[3] == "ScoDoc") {
-			styles.setAttribute('href', '/ScoDoc/static/css/releve-but.css');	// Scodoc
+			styles.setAttribute('href', '/ScoDoc/static/css/releve-but.css' + cssV);	// Scodoc
 		} else {
-			styles.setAttribute('href', '/assets/styles/releve-but.css');		// Passerelle
+			styles.setAttribute('href', '/assets/styles/releve-but.css' + cssV);		// Passerelle
 		}
 		this.shadow.appendChild(styles);
 	}
@@ -33,7 +34,16 @@ class releveBUT extends HTMLElement {
 	}
 	goTo() {
 		let module = this.dataset.module;
-		this.parentElement.parentElement.parentElement.parentElement.querySelector("#Module_" + module).scrollIntoView();
+		let composant = this.getRootNode().host;	/* le listener est appelé avec this = l'élément cliqué */
+		let cible = this.getRootNode().querySelector("#Module_" + module);
+		/* Mode onglets : activer le panneau qui contient le module avant de défiler */
+		if (cible && composant && composant._activerOnglet) {
+			let panneau = cible.closest("section[data-panneau]");
+			if (panneau && !panneau.classList.contains("panneauActif")) {
+				composant._activerOnglet(panneau.dataset.panneau);
+			}
+		}
+		cible?.scrollIntoView();
 	}
 
 	afficherHistogramme() {
@@ -43,10 +53,14 @@ class releveBUT extends HTMLElement {
 		.then(r=>r.json())
 		.then(liste=>{
 			let histogramme = document.createElement("div");
+			/* this = le bouton (liaison d'écouteur directe) : on atteint
+			   le composant via l'hôte de la racine ombre. */
+			this.getRootNode().host.styleHistogramme();
+
 			var graph = "";
-				
 			if(liste[0] == "too low") {
-				var graph = "Pas assez d'étudiant pour afficher les données.";
+				histogramme.className = "histogramme";
+				histogramme.innerHTML = "<div class=histo_carte><p class=histo_vide>Pas assez d'étudiants pour afficher les données.</p></div>";
 			} else {
 				let bucket = new Array(21).fill(0);
 				liste.forEach(note=>{
@@ -56,21 +70,166 @@ class releveBUT extends HTMLElement {
 				let bucketMax = Math.max(...bucket);
 
 				bucket.forEach((nb, index)=>{
-					graph += `<div class=histo_max>
+					graph += `<div class=histo_max title="Note ${index} : ${nb} étudiant${nb > 1 ? "s" : ""}">
 						<div class="histo_visu${(noteActuelle==index)?" focus":""}" style=height:${nb/bucketMax*100}%>
 							<div class=histo_value>${nb || ""}</div>
 							<div class=histo_index>${index}</div>
 						</div>
 					</div>`;
 				})
+
+				histogramme.className = "histogramme";
+				histogramme.innerHTML = `<div class=histo_carte>
+					<div class=histo_entete><p>Nombre d'étudiants par note</p><span>Échap ou clic pour fermer</span></div>
+					<div class=histo_graph>${graph}</div>
+				</div>`;
 			}
-			
-			histogramme.className = "histogramme";
-			histogramme.innerHTML = "<div>" + graph + "</div>";
-			histogramme.addEventListener("click", function(){this.remove()});
+
+			histogramme.setAttribute("role", "dialog");
+			histogramme.setAttribute("aria-label", "Histogramme des notes de la promotion (Échap ou clic pour fermer)");
+			histogramme.tabIndex = -1;
+
+			function fermerHistogramme() {
+				histogramme.remove();
+				document.removeEventListener("keydown", surTouche);
+			}
+			function surTouche(ev) {
+				if (ev.key === "Escape") {
+					fermerHistogramme();
+				}
+			}
+			histogramme.addEventListener("click", fermerHistogramme);
+			document.addEventListener("keydown", surTouche);
 
 			document.body.appendChild(histogramme);
+			histogramme.focus();
 		})		
+	}
+
+	/* L'histogramme est injecté dans document.body, hors du shadow DOM :
+	   son style est injecté une fois dans le head de la page, ce qui le rend
+	   cohérent sur la passerelle comme sur Scodoc qui réutilise le composant,
+	   et suit les tokens de thème (clair/sombre). */
+	styleHistogramme() {
+		if (document.getElementById("styleHistogrammeReleve")) {
+			return;
+		}
+		let style = document.createElement("style");
+		style.id = "styleHistogrammeReleve";
+		style.textContent = `
+.histogramme{
+	position: fixed;
+	inset: 0;
+	z-index: 1000;
+	background: rgba(0, 0, 0, .55);
+	backdrop-filter: blur(2px);
+	display: flex;
+	padding: 16px;
+	font-size: 12px;
+	overflow: auto;
+}
+.histo_carte{
+	box-sizing: border-box;
+	width: 100%;
+	max-width: 640px;
+	min-width: 460px;
+	margin: auto;
+	background: var(--fond-clair);
+	color: var(--contenu);
+	border-radius: 16px;
+	box-shadow: 0 12px 40px rgba(0, 0, 0, .35);
+	padding: 20px 24px 24px;
+}
+.histo_entete{
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	align-items: baseline;
+	gap: 4px 16px;
+	margin-bottom: 14px;
+}
+.histo_entete p{
+	margin: 0;
+	font-size: 15px;
+	font-weight: 700;
+}
+.histo_entete span{
+	font-size: 11px;
+	opacity: .6;
+}
+.histo_graph{
+	box-sizing: border-box;
+	display: flex;
+	align-items: flex-end;
+	gap: 3px;
+	height: 190px;
+	padding-top: 20px;
+	border-bottom: 2px solid var(--gris-estompe);
+}
+.histo_max{
+	flex: 1;
+	height: 100%;
+	display: flex;
+	align-items: flex-end;
+}
+.histo_max:hover .histo_visu{
+	filter: brightness(1.12);
+}
+.histo_visu{
+	position: relative;
+	width: 100%;
+	min-height: 2px;
+	border-radius: 6px 6px 2px 2px;
+	background: var(--secondaire);
+	transform-origin: bottom;
+	animation: histoCroissance .35s ease-out;
+	transition: filter .15s;
+}
+.histo_visu.focus{
+	background: var(--accent);
+}
+.histo_value{
+	position: absolute;
+	bottom: 100%;
+	left: 0;
+	right: 0;
+	margin-bottom: 2px;
+	text-align: center;
+	font-size: 11px;
+	font-weight: 700;
+	color: var(--contenu);
+}
+.histo_visu.focus .histo_value{
+	color: var(--accent);
+}
+.dark .histo_visu.focus .histo_value{
+	color: #f26cc4;	/* accent éclairci pour rester lisible sur fond sombre */
+}
+.histo_index{
+	position: absolute;
+	top: 100%;
+	left: 0;
+	right: 0;
+	margin-top: 4px;
+	text-align: center;
+	font-size: 10px;
+	color: var(--contenu);
+	opacity: .55;
+}
+.histo_visu.focus .histo_index{
+	opacity: 1;
+	font-weight: 700;
+}
+.histo_vide{
+	margin: 0;
+	padding: 24px 8px;
+	text-align: center;
+	opacity: .7;
+}
+@keyframes histoCroissance{
+	from{ transform: scaleY(0); }
+}`;
+		document.head.appendChild(style);
 	}
 
 	set setConfig(config) {
@@ -80,12 +239,15 @@ class releveBUT extends HTMLElement {
 	set showData(data) {
 		this.showInformations(data);
 		this.showSemestre(data);
+		this.showCartes(data);
 		this.showSynthese(data);
 		this.showEvaluations(data);
 		
 		this.showCustom(data);
 
 		this.setOptions(data.options);
+
+		this.initOnglets();
 
 		this.shadow.querySelectorAll(".CTA_Liste").forEach(e => {
 			e.addEventListener("click", this.listeOnOff)
@@ -104,26 +266,45 @@ class releveBUT extends HTMLElement {
 	}
 
 	template() {
+		/* Mode onglets : activé uniquement par la passerelle (<releve-but tabs>).
+		   Sous Scodoc, pas d'attribut → défilement vertical classique, inchangé. */
+		let onglets = this.hasAttribute("tabs");
+		/* Fiche identité : en tête de page sous Scodoc ; dans les onglets, elle
+		   rejoint le contenu du panneau "Infos générales", sous la barre. */
+		let sectionEtudiant = `
+		<section class=etudiant ${onglets ? "data-panneau=infos id=panneau-infos role=tabpanel aria-labelledby=onglet-infos" : ""}>
+			<img class=studentPic src="" alt="Photo de l'étudiant" width=100 height=120>
+			<div class=infoEtudiant></div>
+		</section>`;
 		return `
 <div>	
 	<main class="releve">
 		<!--------------------------->
 		<!-- Info. étudiant        -->
 		<!--------------------------->
-		<section class=etudiant>
-			<img class=studentPic src="" alt="Photo de l'étudiant" width=100 height=120>
-			<div class=infoEtudiant></div>
-		</section>
+		${onglets ? "" : sectionEtudiant}
 
 		<!--------------------------------------------------------------------------------------->
 		<!-- Zone spéciale pour que les IUT puisse ajouter des infos locales sur la passerelle -->
 		<!--------------------------------------------------------------------------------------->
-		<section class=custom></section>
+		<section class=custom ${onglets ? "data-panneau=infos" : ""}></section>
+
+		<!--------------------------->
+		<!-- Cartes de synthèse    -->
+		<!--------------------------->
+		<section class=cartesSynthese></section>
+
+		<!--------------------------->
+		<!-- Barre d'onglets       -->
+		<!--------------------------->
+		${onglets ? this.templateOnglets() : ""}
+
+		${onglets ? sectionEtudiant : ""}
 
 		<!--------------------------->
 		<!-- Semestre              -->
 		<!--------------------------->
-		<section>
+		<section ${onglets ? "data-panneau=infos" : ""}>
 			<h2>Semestre </h2>
 			<div class=flex>
 				<div class=infoSemestre></div>
@@ -135,13 +316,13 @@ class releveBUT extends HTMLElement {
 					<em>Les moyennes servent à situer l'étudiant dans la promotion et ne correspondent pas à des validations de compétences ou d'UE.</em>
 				</div>
 			</div>
-			
+			${onglets ? `<slot name="infos-extra"></slot>` : ""}
 		</section>
 
 		<!--------------------------->
 		<!-- Synthèse              -->
 		<!--------------------------->
-		<section>
+		<section ${onglets ? "data-panneau=synthese id=panneau-synthese role=tabpanel aria-labelledby=onglet-synthese" : ""}>
 			<div>
 				<div>
 					<h2>Synthèse</h2>
@@ -159,7 +340,7 @@ class releveBUT extends HTMLElement {
 		<!--------------------------->
 		<!-- Evaluations           -->
 		<!--------------------------->
-		<section>
+		<section ${onglets ? "data-panneau=ressources id=panneau-ressources role=tabpanel aria-labelledby=onglet-ressources" : ""}>
 			<div>
 				<h2>Ressources</h2>
 				<div class=CTA_Liste>
@@ -171,7 +352,7 @@ class releveBUT extends HTMLElement {
 			<div class=evaluations></div>
 		</section>
 
-		<section>
+		<section ${onglets ? "data-panneau=sae id=panneau-sae role=tabpanel aria-labelledby=onglet-sae" : ""}>
 			<div>
 				<h2>SAÉ</h2>
 				<div class=CTA_Liste>
@@ -183,8 +364,118 @@ class releveBUT extends HTMLElement {
 			<div class=sae></div>
 		</section>
 
+		${onglets ? `
+		<!--------------------------->
+		<!-- Absences (slot)       -->
+		<!--------------------------->
+		<section data-panneau=absences id=panneau-absences role=tabpanel aria-labelledby=onglet-absences>
+			<slot name="rapport-absences"></slot>
+		</section>` : ""}
+
 	</main>
 </div>`;
+	}
+
+	/********************************/
+	/* Onglets (mode passerelle)    */
+	/********************************/
+	templateOnglets() {
+		let onglets = [
+			["infos", "Infos générales"],
+			["synthese", "Synthèse"],
+			["ressources", "Ressources"],
+			["sae", "SAÉ"],
+			["absences", "Absences"]
+		];
+		return `
+		<nav class=onglets role=tablist aria-label="Parties du relevé">
+			${onglets.map(([id, libelle]) => `
+				<button type=button role=tab data-onglet=${id} id=onglet-${id} aria-controls=panneau-${id} aria-selected=false tabindex=-1 ${id == "absences" ? "hidden" : ""}>${libelle}</button>
+			`).join("")}
+		</nav>`;
+	}
+
+	initOnglets() {
+		if (!this.hasAttribute("tabs") || this._ongletsInit) {
+			return;
+		}
+		if (!this.shadow.querySelector(".onglets")) {
+			return;
+		}
+		this._ongletsInit = true;
+		this.shadow.children[0].classList.add("enOnglets");
+
+		/* Coller la barre d'onglets juste sous le header de la page */
+		let header = document.querySelector("header");
+		if (header) {
+			this.style.setProperty("--topOnglets", header.offsetHeight + "px");
+		}
+
+		let boutons = [...this.shadow.querySelectorAll(".onglets>button")];
+		let panneaux = [...this.shadow.querySelectorAll("section[data-panneau]")];
+
+		let activer = (nom, focale) => {
+			let bouton = boutons.find(b => b.dataset.onglet == nom);
+			if (!bouton || bouton.hidden) {
+				return false;
+			}
+			boutons.forEach(b => {
+				let actif = (b == bouton);
+				b.setAttribute("aria-selected", actif);
+				b.tabIndex = actif ? 0 : -1;
+			});
+			panneaux.forEach(p => p.classList.toggle("panneauActif", p.dataset.panneau == nom));
+			localStorage.setItem("ongletReleve", nom);
+			history.replaceState(null, "", "#" + nom);
+			if (focale) {
+				bouton.focus();
+			}
+			return true;
+		};
+		this._activerOnglet = activer;
+
+		boutons.forEach(bouton => {
+			bouton.addEventListener("click", () => activer(bouton.dataset.onglet));
+			bouton.addEventListener("keydown", ev => {
+				let visibles = boutons.filter(b => !b.hidden);
+				let i = visibles.indexOf(bouton);
+				let cible = null;
+				switch (ev.key) {
+					case "ArrowRight": case "ArrowDown": cible = visibles[(i + 1) % visibles.length]; break;
+					case "ArrowLeft": case "ArrowUp": cible = visibles[(i - 1 + visibles.length) % visibles.length]; break;
+					case "Home": cible = visibles[0]; break;
+					case "End": cible = visibles[visibles.length - 1]; break;
+				}
+				if (cible) {
+					ev.preventDefault();
+					activer(cible.dataset.onglet, true);
+				}
+			});
+		});
+
+		/* Onglet initial : hash de l'URL, puis mémorisation, puis défaut.
+		   On mémorise la demande d'origine : si l'onglet n'est pas encore disponible
+		   (ex. "absences" avant l'affichage du rapport), afficherOnglet() la reprendra. */
+		this._ongletDemande = decodeURIComponent(location.hash.slice(1));
+		if (!activer(this._ongletDemande)) {
+			if (!activer(localStorage.getItem("ongletReleve"))) {
+				activer("infos");
+			}
+		}
+	}
+
+	/* Appelée par la passerelle pour rendre l'onglet "absences" visible
+	   lorsque le rapport d'absences est réellement affiché. */
+	afficherOnglet(nom) {
+		let bouton = this.shadow.querySelector(".onglets>button[data-onglet='" + nom + "']");
+		if (!bouton || !bouton.hidden) {
+			return;
+		}
+		bouton.hidden = false;
+		/* Si cet onglet était celui demandé (hash d'origine ou mémorisation), l'activer maintenant */
+		if (this._ongletDemande == nom || localStorage.getItem("ongletReleve") == nom) {
+			this._activerOnglet?.(nom);
+		}
 	}
 
 	/********************************/
@@ -238,8 +529,8 @@ class releveBUT extends HTMLElement {
 	/*******************************/
 	/* Information sur le semestre */
 	/*******************************/
-	showSemestre(data) {
-		let correspondanceCodes = {
+	libelleDecision(code) {
+		const correspondanceCodes = {
 			"ADM": "Admis",
 			"ADJ": "Admis par décision de jury",
 			"PASD": "Passage de droit : tout n'est pas validé, mais d'après les règles du BUT, vous passez",
@@ -253,8 +544,10 @@ class releveBUT extends HTMLElement {
 			"DEF": "Défaillance : non évalué par manque d'assiduité",
 			"ABL": "Année blanche"
 		}
+		return correspondanceCodes[code] || code;
+	}
 
-
+	showSemestre(data) {
 		if(data.semestre.groupes[0]?.group_name) {
 			let groupesTxt = "";
 			data.semestre.groupes.forEach(e=>{
@@ -268,7 +561,7 @@ class releveBUT extends HTMLElement {
 		this.shadow.querySelector(".dateInscription").innerHTML += this.ISOToDate(data.semestre.inscription);
 		let output = `
 			<div>
-				<div class=enteteSemestre>Moyenne</div><div class=enteteSemestre>${data.semestre.notes.value}</div>
+				<div class=enteteSemestre>Moyenne</div><div class=enteteSemestre>${this.noteColorisee(data.semestre.notes.value)}</div>
 				<div class=rang>Rang :</div><div class=rang>${data.semestre.rang.value} / ${data.semestre.rang.total}</div>
 				<div>Max. promo. :</div><div>${data.semestre.notes.max}</div>
 				<div>Moy. promo. :</div><div>${data.semestre.notes.moy}</div>
@@ -339,7 +632,7 @@ class releveBUT extends HTMLElement {
 		this.shadow.querySelector(".infoSemestre").innerHTML = output;
 
 		if (data.semestre.decision_annee?.code) {
-			this.shadow.querySelector(".decision_annee").innerHTML = "Décision année : " + data.semestre.decision_annee.code + " - " + correspondanceCodes[data.semestre.decision_annee.code];
+			this.shadow.querySelector(".decision_annee").innerHTML = "Décision année : " + data.semestre.decision_annee.code + " - " + this.libelleDecision(data.semestre.decision_annee.code);
 		}
 
 		this.shadow.querySelector(".decision").innerHTML = data.semestre.situation || "";
@@ -347,6 +640,84 @@ class releveBUT extends HTMLElement {
 			this.shadow.querySelector(".decision").innerHTML = "Décision jury: " + (data.semestre.decision?.code || "");
 		}*/
 		this.shadow.querySelector("#ects_tot").innerHTML = "ECTS&nbsp;:&nbsp;" + (data.semestre.ECTS?.acquis ?? "-") + "&nbsp;/&nbsp;" + (data.semestre.ECTS?.total ?? "-");
+	}
+
+	/*******************************/
+	/* Cartes de synthèse         */
+	/*******************************/
+	showCartes(data) {
+		let cartes = "";
+
+		/* Carte : moyenne du semestre + position dans la promotion */
+		let notes = data.semestre.notes;
+		if (notes && notes.value != null && !isNaN(Number(notes.value))) {
+			let classe = Number(notes.value) >= 10 ? "ok" : "ko";
+			let position = "";
+			let min = Number(notes.min), moy = Number(notes.moy), max = Number(notes.max);
+			if (!isNaN(min) && !isNaN(max) && max > min) {
+				let pct = v => Math.max(2, Math.min(98, (Number(v) - min) / (max - min) * 100));
+				position = `
+					<div class=barrePosition title="Promotion : min ${notes.min} - moy ${notes.moy} - max ${notes.max}">
+						${isNaN(moy) ? "" : `<div class=reperePromo style=left:${pct(moy)}%></div>`}
+						<div class="pointEtudiant ${classe}" style=left:${pct(notes.value)}%></div>
+					</div>`;
+			}
+			cartes += `
+				<div class="carte carte-${classe}">
+					<div class=carte_titre>Moyenne du semestre</div>
+					<div class=carte_valeur>${notes.value}</div>
+					${position}
+				</div>`;
+		}
+
+		/* Carte : ECTS */
+		let ects = data.semestre.ECTS;
+		if (ects) {
+			let acquis = Number(ects.acquis) || 0;
+			let total = Number(ects.total) || 0;
+			let pct = total > 0 ? Math.min(100, Math.round(acquis / total * 100)) : 0;
+			cartes += `
+				<div class="carte ects">
+					<div class=carte_titre>ECTS</div>
+					<div class=carte_valeur>${ects.acquis ?? "-"}<span class=carte_sur> / ${ects.total ?? "-"}</span></div>
+					${total > 0 ? `<div class=barreEcts><div class=barreEcts_remplissage style="width:${pct}%"></div></div>` : ""}
+				</div>`;
+		}
+
+		/* Carte : décision d'année (ou rang en l'absence de décision) */
+		let decision = data.semestre.decision_annee?.code;
+		let rang = data.semestre.rang;
+		if (decision) {
+			let classe = ["ADM", "ADJ", "PASD"].includes(decision) ? "carte-ok" : (decision == "PAS1NCI" ? "carte-alerte" : "carte-ko");
+			cartes += `
+				<div class="carte ${classe}">
+					<div class=carte_titre>Décision année</div>
+					<div class=carte_valeur>${decision}</div>
+					<div class=carte_detail>${this.libelleDecision(decision)}</div>
+				</div>`;
+		} else if (rang && rang.value != null) {
+			cartes += `
+				<div class="carte rang">
+					<div class=carte_titre>Rang</div>
+					<div class=carte_valeur>${rang.value}<span class=carte_sur> / ${rang.total}</span></div>
+					<div class=carte_detail>dans la promotion</div>
+				</div>`;
+		}
+
+		/* Carte : absences */
+		let absences = data.semestre.absences;
+		if (absences) {
+			cartes += `
+				<div class="carte absencesRecap">
+					<div class=carte_titre>Absences</div>
+					<div class=carte_valeur>${absences.total ?? "-"}</div>
+					<div class=carte_detail>dont ${absences.injustifie ?? 0} non justifiée(s)</div>
+				</div>`;
+		}
+
+		this.shadow.querySelector(".cartesSynthese").innerHTML = cartes
+			? `<div class=cartesGrille>${cartes}</div>`
+			: "";
 	}
 
 	/*******************************/
@@ -428,7 +799,7 @@ class releveBUT extends HTMLElement {
 				<div class=syntheseModule data-module="${module.replace(/[^a-zA-Z0-9]/g, "")}">
 					<div>${module}&nbsp;- ${titre}</div>
 					<div>
-						${dataModule.moyenne}
+						${this.noteColorisee(dataModule.moyenne)}
 						<em>Coef.&nbsp;${dataModule.coef}</em>
 					</div>
 				</div>
@@ -444,7 +815,7 @@ class releveBUT extends HTMLElement {
 					<div class=syntheseModule>
 						<div>${module.titre} - ${evaluation.description || "Note"}</div>
 						<div>
-							${evaluation.note.value ?? "-"}
+							${this.noteColorisee(evaluation.note.value ?? "-")}
 							<em>Coef.&nbsp;${evaluation.coef}</em>
 						</div>
 					</div>
@@ -460,6 +831,11 @@ class releveBUT extends HTMLElement {
 	showEvaluations(data) {
 		this.shadow.querySelector(".evaluations").innerHTML = this.module(data.ressources);
 		this.shadow.querySelector(".sae").innerHTML += this.module(data.saes);
+
+		/* Mode onglets : masquer l'onglet SAÉ s'il n'y a pas de SAÉ */
+		if (this.hasAttribute("tabs") && Object.keys(data.saes || {}).length == 0) {
+			this.shadow.querySelector(".onglets>button[data-onglet=sae]")?.setAttribute("hidden", "");
+		}
 
 		const newEvals = this.shadow.querySelectorAll(".new-eval");
 		newEvals.forEach(el => {
@@ -549,14 +925,15 @@ class releveBUT extends HTMLElement {
 				<div class="eval ${isNewEvaluation ? "new-eval" : ""}" data-id="${evaluation.id}" data-note="${evaluation.note.value}">
 					<div>${this.URL(evaluation.url, evaluation.description || "Évaluation")}</div>
 					<div>
-						${evaluation.note.value}
+						${this.noteColorisee(evaluation.note.value)}
+						${this.microBarre(evaluation.note)}
 						<em>Coef.&nbsp;${evaluation.coef}</em>
 					</div>`;
 			if(config.histogramme) {
 				output += `
-					<div class="btn_histogramme">
-						<svg pathLength="100" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20v-6M6 20V10M18 20V4"/></svg>
-					</div>`;
+					<button type=button class=btn_histogramme aria-label="Afficher l'histogramme des notes de la promotion">
+						<svg pathLength="100" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20v-6M6 20V10M18 20V4"/></svg>
+					</button>`;
 			}
 			output += `
 					<div class=complement>
@@ -610,6 +987,26 @@ class releveBUT extends HTMLElement {
 
 	ISOToDate(ISO) {
 		return ISO.split("-").reverse().join("/");
+	}
+
+	noteColorisee(valeur) {
+		if (valeur === null || valeur === undefined || valeur === "" || isNaN(valeur)) {
+			return valeur;
+		}
+		return `<span class="${Number(valeur) >= 10 ? "noteOk" : "noteKo"}">${valeur}</span>`;
+	}
+
+	microBarre(note) {
+		let v = Number(note?.value), min = Number(note?.min), moy = Number(note?.moy), max = Number(note?.max);
+		if (isNaN(v) || isNaN(min) || isNaN(max) || max <= min) {
+			return "";
+		}
+		let pct = val => Math.max(2, Math.min(98, (val - min) / (max - min) * 100));
+		return `
+			<span class=microBarre title="Promotion : min ${note.min} - moy ${note.moy} - max ${note.max}">
+				${isNaN(moy) ? "" : `<span class=microBarre_repere style=left:${pct(moy)}%></span>`}
+				<span class="microBarre_point ${v >= 10 ? "ok" : "ko"}" style=left:${pct(v)}%></span>
+			</span>`;
 	}
 
 }

@@ -28,35 +28,54 @@
 			.semestres{
 				display: flex;
 				flex-wrap: wrap;
+				gap: 8px;
+				align-items: center;
+				margin: 16px 0;
 			}
 			.semestres>label{
 				cursor: pointer;
-				margin: 8px;
+				margin: 0;
 			}
 			.semestres input{
-				display: none;
+				position: absolute;
+				opacity: 0;
+				pointer-events: none;
+			}
+			.semestres input:focus-visible+div{
+				outline: 2px solid var(--accent);
+				outline-offset: 2px;
 			}
 			.semestres>label>div{
 				background: var(--fond-clair);
-				padding: 8px 16px;
-				font-size: 18px;
-				text-align: right;
-				border-radius: 8px;
-				box-shadow: var(--box-shadow);
+				border: 1px solid var(--gris-estompe);
+				padding: 8px 18px;
+				font-size: 16px;
+				border-radius: 999px;
+				display: flex;
+				gap: 8px;
+				align-items: baseline;
+				white-space: nowrap;
+				transition: 0.15s;
 			}
 			.semestres>label>div:hover{
-				outline: 2px solid var(--gris);
+				border-color: var(--accent);
+				color: var(--accent);
+			}
+			.semestres>label>div>div:nth-child(1){
+				font-weight: bold;
 			}
 			.semestres>label>div>div:nth-child(2){
-				font-weight: bold;
-				color: var(--primaire);
+				font-size: 13px;
+				opacity: .7;
 			}
 			.semestres input:checked+div{
-				background: var(--secondaire);
-				color: var(--secondaire-contenu);
+				background: var(--accent);
+				border-color: var(--accent);
+				color: var(--accent-contenu);
 			}
 			.semestres input:checked+div>div:nth-child(2){
-				color: var(--secondaire-contenu);
+				color: var(--accent-contenu);
+				opacity: .85;
 			}
 
 			form{
@@ -173,80 +192,24 @@
 /***************/
 /* Histogramme */
 /***************/
-			.histogramme {
-				position: fixed;
-				z-index: 1000;
-				top: 0;
-				left: 0;
-				right: 0;
-				bottom: 0;
-				max-width: 100%;
-				background: rgba(0,0,0,0.8);
-				display: flex;
-				font-size: 12px;
-				overflow: auto;
-			}
-			.histogramme>div::before {
-				content: "Nombre d'étudiants";
-				color: #000;
-				transform: rotate(-90deg);
-				position: absolute;
-				bottom: 77px;
-				left: -44px;
-			}
-			.histogramme>div::after {
-				content: "Notes";
-				color: #000;
-				position: absolute;
-				bottom: 4px;
-				left: 16px;
-			}
-			.histogramme>div{
-				position: relative;
-				background: #eee;
-				padding: 8px 16px 32px 16px;;
-				border-radius: 8px;
-				display: flex;
-				gap: 2px;
-				height: 200px;
-				margin: auto;
-			}
-			.histo_max {
-				background: #fff;
-				border-radius: 4px;
-				position: relative;
-				width: 16px;
-				display: flex;
-				align-items: flex-end;
-			}
-			.histo_visu {
-				padding: 2px 1px;
-				border-radius: 4px;
-				flex: 1;
-				background: var(--secondaire);
-				text-align: center;
-			}
-			.histo_value {
-				color: #FFF;
-			}
-			.histo_index {
-				position: absolute;
-				top: 100%;
-				color: #000;
-			}
-			.histogramme .focus{
-				background: var(--accent);
-			}
+			/* Le style de l'histogramme est fourni par le composant <releve-but>
+			   (style injecté dans la page, hors shadow DOM). */
 /*****************/
 /* Appréciations */
 /*****************/
 			.appreciations {
 				max-width: 1000px;
+				margin-top: 24px;	/* espace avec le bloc situé au-dessus */
 				background: var(--fond-clair);
 				border: 1px solid var(--gris-estompe);
 				border-radius: 16px;
 				padding: 16px 32px;
 				color: var(--contenu);
+			}
+			/* Le bouton PDF clôt la zone : aéré après les appréciations ou le message */
+			.appreciations + form,
+			.depMessage + form {
+				margin-top: 24px;
 			}
 		</style>
 		<meta name=description content="Relevé de notes - <?php echo $Config->nom_IUT; ?>">
@@ -283,7 +246,6 @@
 			</div>
 
 			<div class=releve></div>
-			<hr>
 			<div class="absences">
 				<h2>Rapport d'absences</h2>
 				<p><i class=message_rapport_absences>
@@ -319,7 +281,8 @@
 		</script>
 		<script src="assets/js/theme.js"></script>
 		<script src="assets/js/releve-dut.js"></script>
-		<script src="assets/js/releve-but.js"></script>
+		<script>window.releveButCssV = "<?=filemtime($_SERVER['DOCUMENT_ROOT'].'/assets/styles/releve-but.css')?>";</script>
+		<script src="assets/js/releve-but.js?v=<?=filemtime($_SERVER['DOCUMENT_ROOT'].'/assets/js/releve-but.js')?>"></script>
 		<script>
 /**************************/
 /* Début
@@ -327,6 +290,9 @@
 			let nip = "";
 			let statut = "";
 			let studentDep = "";
+			/* Squelette du rapport d'absences : une copie neuve est placée dans le
+			   slot du composant à chaque affichage (le bloc statique ne bouge jamais). */
+			let modeleAbsences = document.querySelector(".absences").innerHTML;
 			document.querySelector("#notes")?.classList.add("navActif");
 			<?php
 				include "$path/includes/clientIO.php";
@@ -355,9 +321,14 @@
 						loadSemesters(input);
 					}
 				} else {
-					feedSemesters(data.semestres);
-					showReportCards(data, data.semestres[data.semestres.length-1].formsemestre_id, data.auth.session);
-					feedAbsences(data);
+					let choisi = feedSemesters(data.semestres);
+					let recent = data.semestres[data.semestres.length-1].formsemestre_id;
+					if(choisi == recent){
+						await showReportCards(data, recent, data.auth.session);
+						feedAbsences(data);
+					} else {
+						afficherSemestre(choisi);
+					}
 				}
 				if(!config.etudiant_modif_photo) {
 					document.querySelector("main>a").href = "#";
@@ -396,31 +367,48 @@
 					nip = input.value;
 				}				
 				let data = await fetchData("semestresEtudiant" + (input ? "&etudiant=" + nip : ""));
-				feedSemesters(data, nip);
-				document.querySelector(".semestres>label:nth-child(1)>div").click();
+				let choisi = feedSemesters(data);
+				afficherSemestre(choisi);
 			}
 			
-			function feedSemesters(data, nip){
+			function feedSemesters(data){
 				let output = document.querySelector(".semestres");
 				output.innerHTML = "";
 				dep = data[data.length-1].titre;
+
+				/* Semestre à afficher : celui choisi la dernière fois (mémorisé), ou le plus récent */
+				let cle = "semestreChoisi:" + nip;
+				let memorise = localStorage.getItem(cle);
+				let choisi = data.find(e => e.formsemestre_id == memorise) || data[data.length-1];
+
 				for(let i=data.length-1 ; i>=0 ; i--){
 					let label = document.createElement("label");
 					
 					let input = document.createElement("input");
 					input.type = "radio";
 					input.name = "semestre";
-					if(i==data.length-1){
+					input.value = data[i].formsemestre_id;
+					if(choisi.formsemestre_id == data[i].formsemestre_id){
 						input.checked = true;
 					}
 
+					/* Année raccourcie : "2024-2025" -> "24/25" */
+					let annee = String(data[i].annee_scolaire || "").match(/(\d{2})(\d{2})\s*-\s*(\d{2})(\d{2})/);
+					let anneeCourte = annee ? annee[2] + "/" + annee[4] : (data[i].annee_scolaire || "");
+
 					let vignette = document.createElement("div");
+					vignette.title = `${data[i].titre} ${data[i].annee_scolaire || ""} - Semestre ${data[i].semestre_id}`;
 					vignette.innerHTML = `
-						<div>${data[i].titre} - ${data[i].annee_scolaire}</div>
-						<div>Semestre ${data[i].semestre_id}</div>
+						<div>S${data[i].semestre_id}</div>
+						<div>${anneeCourte}</div>
 					`;
 					vignette.dataset.semestre = data[i].formsemestre_id;
-					vignette.addEventListener("click", getReportCards);
+
+					/* Chargement au clic sur la puce ou au clavier (Espace/flèches sur le radio) */
+					input.addEventListener("change", function(){
+						localStorage.setItem(cle, vignette.dataset.semestre);
+						getReportCards.call(vignette);
+					});
 
 					label.appendChild(input);
 					label.appendChild(vignette);
@@ -433,6 +421,16 @@
 					div.innerHTML = `<div style="width:100%; margin: 8px;">Lien pour accéder directement aux relevés : <a href=${url}>${url}</a></div>`;
 					output.appendChild(div);
 				}
+
+				return choisi.formsemestre_id;
+			}
+
+			function afficherSemestre(id){
+				let input = [...document.querySelectorAll(".semestres input[name=semestre]")].find(i => i.value == id);
+				if(input) {
+					input.checked = true;
+					input.dispatchEvent(new Event("change"));
+				}
 			}
 
 /*********************************************/
@@ -442,15 +440,28 @@
 				let semestre = this.dataset.semestre;
 				let data = await fetchData("relevéEtudiant&semestre=" + semestre + ((nip && statut >= PERSONNEL) ? ("&etudiant=" + nip) : ""));
 
-				showReportCards(data, semestre);
+				await showReportCards(data, semestre);
 				feedAbsences(data);
 			}	
 
 			async function showReportCards(data, semestre){
 				dep = data.relevé.etudiant.dept_acronym || data.relevé.etudiant.photo_url.split("/")[2];
 				if(!data.relevé.date) { return; } // Les données ne sont pas publiées pour ce département (option passerelle).
+
+				/* Message du département : intégré à l'onglet "Infos générales" pour un BUT,
+				   sinon affiché dans la zone statique au-dessus du relevé. */
+				let message = await fetchData("getReportPageMessage&dep=" + dep);
+				let remplirMessageStatique = () => {
+					if(message.message) {
+						let zoneMessage = document.querySelector(".depMessage");
+						zoneMessage.style.display = "block";
+						zoneMessage.querySelector("div").innerText = message.message;
+					}
+				};
+
 				if(data.relevé.publie == false){
 					document.querySelector(".releve").innerHTML = "<h2 style='background: #90c;'>" + data.relevé.message + "</h2>";
+					remplirMessageStatique();
 				}else if(data.relevé.type == "BUT"){
 					let output = "";
 
@@ -475,7 +486,7 @@
 						footer += `
 						</div>`;
 					}
-					document.querySelector(".releve").innerHTML = output + "<releve-but></releve-but>" + footer;
+					document.querySelector(".releve").innerHTML = "<releve-but tabs></releve-but>";
 
 					let releve = document.querySelector("releve-but");
 					releve.config = {
@@ -487,7 +498,7 @@
 					/* Styles différent de Scodoc */
 					let styles = document.createElement('link');
 					styles.setAttribute('rel', 'stylesheet');
-					styles.setAttribute('href', 'assets/styles/releve-but-custom.css');
+					styles.setAttribute('href', 'assets/styles/releve-but-custom.css?v=<?=filemtime($_SERVER['DOCUMENT_ROOT'].'/assets/styles/releve-but-custom.css')?>');
 					releve.shadowRoot.appendChild(styles);
 					<?php if(file_exists("$path/config/releve-but-local.css") == true){ ?>
 					/* Styles locaux */
@@ -495,6 +506,24 @@
 					styles.innerText = `<?php include("$path/config/releve-but-local.css"); ?>`;
 					releve.shadowRoot.appendChild(styles);
 					<?php } ?>
+
+					/* Contenus projetés dans les onglets (slots du composant) :
+					   "Infos générales" (message département, PDF, appréciations) */
+					let slotInfos = document.createElement("div");
+					slotInfos.setAttribute("slot", "infos-extra");
+					slotInfos.innerHTML = (message.message ? `<div class="depMessage" style="display:block"><b>Message de votre département</b><div></div></div>` : "") + footer + output;
+					if(message.message) {
+						slotInfos.querySelector(".depMessage>div").innerText = message.message;
+					}
+					releve.appendChild(slotInfos);
+
+					/* Rapport d'absences : copie neuve du squelette projetée dans
+					   l'onglet "Absences" (le bloc statique de la page reste en place) */
+					let blocAbsences = document.createElement("div");
+					blocAbsences.className = "absences";
+					blocAbsences.innerHTML = modeleAbsences;
+					blocAbsences.setAttribute("slot", "rapport-absences");
+					releve.appendChild(blocAbsences);
 					
 					if(!document.body.classList.contains("personnel")){
 						document.querySelector(".nom").innerText = data.relevé.etudiant.prenom.toLowerCase();
@@ -508,14 +537,7 @@
 					<?php if($Config->releve_PDF == false){ ?>
 						document.querySelector("releve-dut").hidePDF = false;
 					<?php } ?>
-				}
-
-				// Récupération et affichage du message département
-				let message = await fetchData("getReportPageMessage&dep=" + dep);
-				if(message.message) {
-					let zoneMessage = document.querySelector(".depMessage");
-					zoneMessage.style.display = "block";
-					zoneMessage.querySelector("div").innerText = message.message;
+					remplirMessageStatique();
 				}
 			}
 
@@ -535,13 +557,18 @@
 				let depts = config.liste_dep_publi_absences;
 				if  (! depts.split(",").includes(dep) && depts != '') { return; }
 
-				document.querySelector(".message_rapport_absences").innerHTML = config.message_rapport_absences;
-				document.querySelector(".absences").style.display = "block";
+				/* Bloc ciblé : copie dans le composant (mode BUT) ou bloc statique de la page */
+				let bloc = document.querySelector(".absences");
+
+				bloc.querySelector(".message_rapport_absences").innerHTML = config.message_rapport_absences;
+				bloc.style.display = "block";
+				/* Le rapport est bien affiché : rendre l'onglet correspondant visible */
+				document.querySelector("releve-but")?.afficherOnglet?.("absences");
 
 				if(config.autoriser_justificatifs && config.liste_dep_ok_justificatifs.split(",").includes(dep)) {
-					document.querySelector(".depotJustif").href += "?nip=" + nip;
+					bloc.querySelector(".depotJustif").href += "?nip=" + nip;
 				} else {
-					document.querySelector(".depotJustif").style.display = "none";
+					bloc.querySelector(".depotJustif").style.display = "none";
 				}
 
 				if(Object.entries(data.absences).length){
@@ -592,7 +619,7 @@
 					`
 				}
 				
-				document.querySelector(".absences>.toutesAbsences").innerHTML = `
+				bloc.querySelector(".toutesAbsences").innerHTML = `
 					<div class=entete>Date</div> 
 					<div class=entete>Heures</div>
 					<div class=entete>Matière</div>
@@ -602,7 +629,7 @@
 
 				/* Totaux */
 				if(multiJours) {
-					document.querySelector(".absences>.totauxAbsences").style.display = "none";
+					bloc.querySelector(".totauxAbsences").style.display = "none";
 				} else {
 					if(data.totauxAbsences) {	// totaux de Scodoc
 						let txtType = {
@@ -622,8 +649,8 @@
 						var txtAbsent = floatToHour(totaux.absent);
 					}
 
-					document.querySelector(".absences>.totauxAbsences").style.display = "grid";
-					document.querySelector(".absences>.totauxAbsences").innerHTML = `
+					bloc.querySelector(".totauxAbsences").style.display = "grid";
+					bloc.querySelector(".totauxAbsences").innerHTML = `
 						<div class="entete justifie">Nombre justifiées</div>
 						<div class="entete absent">Nombre injustifiées</div>
 						<div class="entete retard">Nombre retards</div>
