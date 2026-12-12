@@ -457,10 +457,10 @@ class releveBUT extends HTMLElement {
 		/* Mode onglets : activé uniquement par la passerelle (<releve-but tabs>).
 		   Sous Scodoc, pas d'attribut → défilement vertical classique, inchangé. */
 		let onglets = this.hasAttribute("tabs");
-		/* Fiche identité : en tête de page sous Scodoc ; dans les onglets, elle
-		   rejoint le contenu du panneau "Infos générales", sous la barre. */
+		/* Fiche identité : en tête de page, toujours visible — quel que soit
+		   l'onglet actif (mode passerelle) comme sous Scodoc. */
 		let sectionEtudiant = `
-		<section class=etudiant ${onglets ? "data-panneau=infos id=panneau-infos role=tabpanel aria-labelledby=onglet-infos" : ""}>
+		<section class=etudiant>
 			<img class=studentPic src="" alt="Photo de l'étudiant" width=100 height=120>
 			<div class=infoEtudiant></div>
 		</section>`;
@@ -480,6 +480,8 @@ class releveBUT extends HTMLElement {
 		<!--------------------------->
 		<!-- Cartes de synthèse    -->
 		<!--------------------------->
+		
+		${onglets ? sectionEtudiant : ""}
 		<section class=cartesSynthese></section>
 
 		<!--------------------------->
@@ -487,12 +489,10 @@ class releveBUT extends HTMLElement {
 		<!--------------------------->
 		${onglets ? this.templateOnglets() : ""}
 
-		${onglets ? sectionEtudiant : ""}
-
 		<!--------------------------->
 		<!-- Semestre              -->
 		<!--------------------------->
-		<section ${onglets ? "data-panneau=infos" : ""}>
+		<section ${onglets ? "data-panneau=infos id=panneau-infos role=tabpanel aria-labelledby=onglet-infos" : ""}>
 			<h2>Semestre </h2>
 			<div class=badgesSemestre></div>
 			<div class=flex>
@@ -941,14 +941,15 @@ class releveBUT extends HTMLElement {
 				</div>`;
 		}
 
-		/* Carte : absences */
+		/* Carte : absences — le nombre non justifié mis en avant,
+		   le total rappelé en petit */
 		let absences = data.semestre.absences;
 		if (absences) {
 			cartes += `
 				<div class="carte absencesRecap">
-					<div class=carte_titre>Absences</div>
-					<div class=carte_valeur>${absences.total ?? "-"}</div>
-					<div class=carte_detail>dont ${absences.injustifie ?? 0} non justifiée(s)</div>
+					<div class=carte_titre>Absences non justifiées</div>
+					<div class=carte_valeur>${absences.injustifie ?? 0}</div>
+					<div class=carte_detail>sur un total de ${absences.total ?? "-"}</div>
 				</div>`;
 		}
 

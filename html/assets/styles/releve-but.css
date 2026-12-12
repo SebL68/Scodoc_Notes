@@ -79,7 +79,11 @@ section>div:nth-child(1){
 /***********************/
 /* Options d'affichage */
 /***********************/
-.hide_abs .absencesRecap,
+/* .hide_abs masque le récap d'absences incrusté dans le panneau Semestre
+   (le détail se trouve dans l'onglet dédié de la passerelle) ; ciblé sur
+   #panneau-infos pour ne pas toucher la carte de synthèse "Absences"
+   (zone .cartesSynthese), qui doit rester visible */
+.hide_abs #panneau-infos .absencesRecap,
 /*.hide_abs .absences,*/
 .hide_abs_modules .module>.absences,
 .hide_coef .synthese em,
@@ -159,6 +163,16 @@ section>div:nth-child(1){
 	flex-wrap: wrap;
 	gap: 8px;
 	margin-top: 8px;
+}
+/* Bloc de droite (décision / ECTS / mention légale) : une base fixe plutôt
+   que la largeur max du contenu — la mention légale sur une seule ligne
+   était plus large que la rangée restante et forçait systématiquement le
+   retour à la ligne, laissant une grande zone vide à droite des blocs
+   moyenne/absences sur écran large. Avec cette base, le bloc partage la
+   première ligne quand la place le permet et s'empile en dessous sinon. */
+.flex>div:last-child{
+	flex: 1 1 300px;
+	min-width: 0;
 }
 .infoSemestre{
     display: flex;
@@ -656,7 +670,7 @@ section>div.cartesGrille{
 	outline-offset: 2px;
 }
 
-/* Panneaux : un seul visible à la fois (:not évite d'écraser les display spécifiques, ex. .etudiant en flex) */
+/* Panneaux : un seul visible à la fois (:not évite d'écraser les display spécifiques) */
 .enOnglets section[data-panneau]:not(.panneauActif){
 	display: none;
 }
@@ -680,8 +694,5 @@ section>div.cartesGrille{
 	}
 	.enOnglets section[data-panneau]:not(.panneauActif){
 		display: block !important;
-	}
-	.enOnglets section[data-panneau].etudiant:not(.panneauActif){
-		display: flex !important;
 	}
 }
