@@ -52,6 +52,70 @@
 	<h1>Historique des mises à jour</h1>
 
 	<main>
+		<h2>12/12/2026 - 8.0.0</h2>
+		<ul>
+			<b>Relevés de notes</b>
+			<li>Refonte graphique complète des relevés BUT et DUT.</li>
+			<li>Mode onglets côté passerelle : le relevé est découpé en panneaux (Infos générales, Absences, etc.) ; sous Scodoc, le défilement classique est conservé.</li>
+			<li>Cartes de synthèse en tête du relevé, dont une carte « Absences non justifiées » qui met en avant le nombre d'absences non justifiées sur le total.</li>
+			<li>Affichage des badges du semestre fournis par ScoDoc : icône, nom et couleurs (texte / fond) définis par le département.</li>
+			<li>Histogrammes partout : pour chaque ressource / SAÉ du relevé, statistiques de la promotion d'après les moyennes officielles ScoDoc - moyenne de la promo, rang de l'étudiant, min, max et nombre d'étudiants. Les modules à moins de 6 étudiants restent sans statistiques (anonymat).</li>
+			<li>Nouveau service « histosSemestre » : répartition des moyennes de la promotion pour un semestre (UE, ressources / SAÉ), avec un cache d'une heure par semestre.</li>
+			<li>Optimisation du responsive des relevés.</li>
+
+			<br>
+			<b>Absences / Justificatifs</b>
+			<li>Compression automatique des images avant l'envoi d'un justificatif.</li>
+			<li>Affichage de la taille maximale d'envoi autorisée, calculée d'après php.ini.</li>
+			<li>Justificatifs désormais affichés aux étudiants, triés par date.</li>
+			<li>Amélioration de la vérification des dates à la saisie d'un justificatif.</li>
+			<li>Absences : indication, dans la liste, si l'absence a été justifiée ou non.</li>
+
+			<br>
+			<b>Annuaire</b>
+			<li>Nouvelle source pour la mise à jour de la liste des étudiants : ScoDoc, au choix de LDAP ($update_lists_source = 'scodoc'). Un garde-fou évite d'écraser la liste existante avec une liste tronquée. Non compatible avec le mode multi-Scodoc.</li>
+
+			<br>
+			<b>Sécurité / robustesse</b>
+			<li>Correctif de sécurité : après l'authentification CAS, la redirection n'est autorisée que vers le domaine du serveur, en HTTPS.</li>
+			<li>Renforcement des contrôles des données envoyées aux services : fichiers de justificatifs et NIP.</li>
+			<li>Portail photo : possibilité de servir les photos stockées localement sur la passerelle (urlPhoto = 'self').</li>
+
+			<br>
+			<li>Divers autres correctifs et améliorations.</li>
+		</ul>
+		<h2>01/12/2025 - 7.2.3</h2>
+		<ul>
+			<li>Congé menstruel : l'attestation sur l'honneur est désormais signée manuellement par l'étudiant (zone de signature).</li>
+		</ul>
+		<h2>23/11/2025 - 7.2.2</h2>
+		<ul>
+			<li>Congé menstruel : comptage en demi-journées (option nb_conge_menstruel).</li>
+			<li>Photos : possibilité, pour un administrateur, de supprimer la photo d'un étudiant directement depuis le trombinoscope.</li>
+		</ul>
+		<h2>20/11/2025 - 7.2.1</h2>
+		<ul>
+			<li>Photos : outil pour supprimer toutes les photos d'étudiants stockées sur la passerelle (super administrateur).</li>
+			<li>Correctif : l'option pour masquer les notes à certains départements ne s'appliquait pas correctement.</li>
+			<li>Congé menstruel : valeur par défaut du paramètre lors de l'envoi d'un justificatif.</li>
+		</ul>
+		<h2>09/11/2025 - 7.2.0</h2>
+		<ul>
+			<li>Congé menstruel (expérimental) : option pour ajouter, sur la page des justificatifs, la possibilité d'indiquer que l'absence relève d'un congé menstruel, dans la limite d'heures fixées par le département (0 pour désactiver).</li>
+		</ul>
+		<h2>27/10/2025 - 7.1.0</h2>
+		<ul>
+			<li>Option pour masquer les notes (relevé) à certains départements - utile pour n'utiliser que le module absences.</li>
+			<li>Métrique des totaux d'absences : ajout du choix « nombre d'absences constatées ».</li>
+			<li>Portail photo : outil de lien entre le portail photo et Scodoc (réservé à l'UHA pour le moment).</li>
+			<li>Correctif : affichage des matières sur la page absences.</li>
+			<li>Correctif : les nouvelles évaluations pouvaient apparaître en double - contribution de David Ismeurt.</li>
+			<li>Amélioration UX : le message d'erreur d'authentification se ferme d'un clic.</li>
+		</ul>
+		<h2>14/09/2025 - 7.0.2</h2>
+		<ul>
+			<li>Correctif : en mode multi-Scodoc, le cookie de session était enregistré avec un mauvais chemin.</li>
+		</ul>
 		<h2>18/08/2025 - 7.0.0</h2>
 		<ul>
 			<li>Compatibilité PHP 8.4 (Debian 13).</li>
