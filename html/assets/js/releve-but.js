@@ -514,7 +514,7 @@ class releveBUT extends HTMLElement {
 		<section ${onglets ? "data-panneau=synthese id=panneau-synthese role=tabpanel aria-labelledby=onglet-synthese" : ""}>
 			<div>
 				<div>
-					<h2>Synthèse</h2>
+					<h2>Compétences</h2>
 					<em>La moyenne des ressources dans une UE dépend des poids donnés aux évaluations.</em>
 				</div>
 				<div class=CTA_Liste>
@@ -571,7 +571,7 @@ class releveBUT extends HTMLElement {
 	templateOnglets() {
 		let onglets = [
 			["infos", "Infos générales"],
-			["synthese", "Synthèse"],
+			["synthese", "Compétences"],
 			["ressources", "Ressources"],
 			["sae", "SAÉ"],
 			["absences", "Absences"]
