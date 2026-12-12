@@ -504,8 +504,6 @@ class Scodoc{
 			$output['ressources'][$code] = $this->repartir($valeurs);
 		}
 
-		Analytics::add('histosSemestre');
-
 		return $this->filtrerHistos($output, $masque);
 	}
 

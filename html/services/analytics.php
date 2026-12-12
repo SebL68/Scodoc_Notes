@@ -171,6 +171,10 @@
 			Object.entries(data).forEach(([day, dataDay]) => {
 				dataDay.forEach(entry => {
 
+					/* Types non reconnus : on les initialise pour ne pas interrompre le calcul */
+					if(results[entry.type] === undefined) results[entry.type] = 0;
+					if(results[entry.type + "Jour"] === undefined) results[entry.type + "Jour"] = {};
+
 					results[entry.type]++;
 					if(entry.mobileDevice) results.mobile++;
 
