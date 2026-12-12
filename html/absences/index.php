@@ -414,10 +414,15 @@
 		.hint [data-statut=retard]{
             background: #f3a027 !important;
         }
-        /*[data-statut=excuse] [data-command=present],
-		.hint [data-statut=present]{
-            background: #0C9 !important;
-        }*/
+		/* Absence justifiée : le drapeau justifie (renseigné dans « Justif. absences »)
+		   s'affiche en vert à la place de la couleur du statut */
+		[data-statut=absent][data-justifie=true] [data-command=absent],
+		[data-statut=retard][data-justifie=true] [data-command=retard],
+		.hint [data-statut=absent][data-justifie=true],
+		.hint [data-statut=retard][data-justifie=true]{
+            background: var(--secondaire) !important;
+            color: var(--secondaire-contenu);
+        }
     </style>
     <meta name=description content="Gestion des absences - <?php echo $Config->nom_IUT; ?>">
 </head>
@@ -1116,7 +1121,10 @@
         }
 
         function showAbsences(){
-            document.querySelectorAll(".btnAbsences[data-statut]").forEach(e=>e.dataset.statut = "");
+            document.querySelectorAll(".btnAbsences[data-statut]").forEach(e=>{
+				e.dataset.statut = "";
+				e.dataset.justifie = "";
+			});
 			document.querySelectorAll(".hint").forEach(e=>e.innerHTML = "");
 
 			let posiDebut = (moduleDate.debut - moduleDate.heureDebut) / (moduleDate.heureFin - moduleDate.heureDebut) * 100;
@@ -1133,9 +1141,12 @@
 					let ligne = document.querySelector(`[data-nip="${etudiant}"]`);
 
 					if(ligne){
+						let justifie = absenceJour.justifie === true || absenceJour.justifie === "true";
+
 						if(absenceJour.debut == creneau.debut 
 							&& absenceJour.fin == creneau.fin ) {
 							ligne.dataset.statut = absenceJour.statut;
+							ligne.dataset.justifie = justifie ? "true" : "";
 						}
 
 						addHint(
@@ -1144,7 +1155,8 @@
 							absenceJour.fin,
 							absenceJour.statut,
 							absenceJour.enseignant,
-							absenceJour.matiereComplet
+							absenceJour.matiereComplet,
+							justifie
 						)
 
 						if(config.data_absences_scodoc && creneau.date != absenceJour.dateFin) {
@@ -1155,7 +1167,7 @@
             })
         }
 
-		function addHint(target, debut, fin, statut, enseignant, matiere){
+		function addHint(target, debut, fin, statut, enseignant, matiere, justifie){
 			let posiDebut = (debut - moduleDate.heureDebut) / (moduleDate.heureFin - moduleDate.heureDebut) * 100;
 			let tailleDuree = (fin - debut) / (moduleDate.heureFin - moduleDate.heureDebut) * 100;
 
@@ -1163,7 +1175,7 @@
 				matiere = document.querySelector(`[data-id="${matiere}"]`)?.innerText || "Matière d'un autre semestre";
 			}
 					
-			target.innerHTML += `<div style="left:${posiDebut}%;width:${tailleDuree}%" data-statut="${statut}" title="${enseignant} - ${matiere || "Sans matière"}"></div>`;
+			target.innerHTML += `<div style="left:${posiDebut}%;width:${tailleDuree}%" data-statut="${statut}"${justifie ? ' data-justifie="true"' : ""} title="${enseignant} - ${matiere || "Sans matière"}${justifie ? " - absence justifiée" : ""}"></div>`;
 		}
 
 		let reference = 0;
