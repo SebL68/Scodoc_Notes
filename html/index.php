@@ -545,8 +545,13 @@
 				}
 
 				if(Object.entries(data.absences).length){
-					Object.entries(data.absences).forEach(([date, listeAbsences])=>{
-						listeAbsences.forEach(absence=>{
+					/* Tri des dates : de la plus récente à la plus ancienne
+					   (le format YYYY-MM-DD se trie alphabétiquement) */
+					const datesTriees = Object.keys(data.absences).sort().reverse();
+					datesTriees.forEach(date=>{
+						/* Tri des créneaux par heure de début */
+						const absencesTriees = data.absences[date].sort((a,b)=> a.debut - b.debut);
+						absencesTriees.forEach(absence=>{
 							if(absence.statut == "present"){
 								return;
 							}
@@ -568,13 +573,13 @@
 							} else {
 								var outputDate = date.split("-").reverse().join("/");
 							}
-							output = `
+							output += `
 								<div>${outputDate}</div> 
 								<div>${floatToHour(absence.debut)} - ${floatToHour(absence.fin)}</div>
 								<div>${getMatiere(data, absence.matiereComplet)}</div>
 								<div class=enseignant>${absence.enseignant.split('@')[0].split(".").join(" ")}</div>
 								<div class="${(absence.justifie === true || absence.justifie === "true" ) ? "justifie" : absence.statut}"></div>
-							` + output;
+							`;
 						})
 					})
 				} else {

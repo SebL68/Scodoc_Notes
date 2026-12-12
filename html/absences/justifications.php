@@ -346,7 +346,9 @@
 				<div class=firstLine>Statut</div>
 				<div class=firstLine>Raison</div>`;
 			
-			data.reverse().forEach(justification => {
+			/* Tri par date de début d'absence, de la plus récente à la plus ancienne */
+			data.sort((a, b)=> new Date(b.date_debut || b.entry_date) - new Date(a.date_debut || a.entry_date));
+			data.forEach(justification => {
 				output += newJustifLine(justification);
 			})
 
