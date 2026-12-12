@@ -420,9 +420,10 @@
 						<p>💡 Nécessite l'activation de l'affichage des absences et de la sauvegarde des données dans Scodoc.</p>
 						<p>Nécessite de changer le fichier php.ini avec :</p>
 <pre><code>
-	upload_max_filesize 8M
-	post_max_size 8M
+	upload_max_filesize <?= ini_get('upload_max_filesize') ?: '2M' ?>
+	post_max_size <?= ini_get('post_max_size') ?: '8M' ?>
 </code></pre>
+						<p>La passerelle s'adapte automatiquement à ces valeurs : la taille maximale d'envoi est la plus petite des deux (actuellement <b><?= iniTailleToHuman($Config->max_upload) ?></b>).</p>
 						<p>Il est nécessaire de changer les permissions pour le rôle LecteurAPI et d'ajouter :
 							<ul>
 								<li>AbsAddBillet</li>

@@ -1,5 +1,6 @@
 <?php 
 	$path = realpath($_SERVER['DOCUMENT_ROOT'] . '/..');
+	include_once "$path/includes/default_config.php";	// Pour $Config->max_upload (limite php.ini) affichée dans le formulaire
 ?>
 <!DOCTYPE html>
 <html lang="fr">
@@ -182,9 +183,9 @@
 			
 			<label class=labelMenstruel><input type=checkbox name=menstruel value='on'>Demande de congé menstruel<span></span></label>
 			<div class=dropZone>
-				Déposez une image ou un fichier PDF - 8Mo max
+				Déposez une image ou un fichier PDF - <?= $Config->max_upload >= PHP_INT_MAX ? 'taille illimitée' : iniTailleToHuman($Config->max_upload).' max' ?> (les images sont compressées automatiquement)
 				<label>
-					<input required type=file accept="application/pdf, image/jpeg, image/png, image/avif, image/webp" size="8000000" name=file>
+					<input required type=file accept="application/pdf, image/jpeg, image/png, image/avif, image/webp" name=file>
 				</label>
 			</div>
 			<div class=noticeMenstruel>
@@ -481,8 +482,10 @@
 			/* Réduction de la taille de l'image avant l'envoi */
 			form.set("file", await optimiserImage(form.get("file")));
 
-			if(form.get("file").size > 8000000) {
-				message("Fichier trop grand");
+			/* Limite d'envoi d'après php.ini (renvoyée par le serveur dans config.max_upload) */
+			const limite = config.max_upload ?? Infinity;
+			if(form.get("file").size > limite) {
+				message("Fichier trop grand" + (limite != Infinity ? " - taille maximale " + Math.round(limite / 1048576) + " Mo" : ""));
 				document.querySelector(".wait").style.display = "none";
 				document.querySelector("input[type=submit]").disabled = false;
 				document.querySelector("input[type=submit]").value = "Envoyer";

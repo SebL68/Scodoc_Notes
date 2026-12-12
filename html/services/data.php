@@ -392,11 +392,19 @@
 
 			case 'sendJustif':
 				if($user->getStatut() != ETUDIANT ){ returnError(); }
-				
-				ini_set('upload_max_filesize', '8M');
-				ini_set('post_max_size', '8M');
 			
-				if(!isset($_FILES['file'])) { returnError(); }
+				/* La taille maximale suit php.ini (upload_max_filesize / post_max_size),
+					contrôlée aussi côté client via config.max_upload */
+				if(!isset($_FILES['file'])) {
+					/* Si le corps POST dépasse post_max_size, PHP vide $_POST et $_FILES */
+					if(empty($_POST) && $_SERVER['CONTENT_LENGTH'] > 0) {
+						returnError('Fichier trop important - taille maximale : ' . iniTailleToHuman($Config->max_upload));
+					}
+					returnError();
+				}
+				if($_FILES['file']['error'] === UPLOAD_ERR_INI_SIZE) {
+					returnError('Fichier trop important - taille maximale : ' . iniTailleToHuman($Config->max_upload));
+				}
 				if(empty($_FILES['file']['tmp_name']) || !file_exists($_FILES['file']['tmp_name'])) { returnError(); }
 			
 				sanitize($_POST['date_debut']);

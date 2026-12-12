@@ -250,6 +250,39 @@
 /****************************/
 		$Config->PHP_cmd = Config::$PHP_cmd ?? '/usr/bin/php';
 		$Config->url_proxy = Config::$url_proxy ?? ''; // Si un proxy est installé et que l'envoi des données vers Mulhouse ne fonctionne pas
+
+		/* Convertit une taille php.ini (ex : "8M", "512K", "2G") en octets */
+		if(!function_exists('iniTailleToBytes')) {
+			function iniTailleToBytes($taille) {
+				$taille = trim((string)$taille);
+				$valeur = (int)$taille;
+				if($valeur < 0) {
+					return PHP_INT_MAX;		// -1 signifie "illimité" dans php.ini
+				}
+				switch(strtolower(substr($taille, -1))) {
+					case 'g': $valeur *= 1024;
+					case 'm': $valeur *= 1024;
+					case 'k': $valeur *= 1024;
+				}
+				return $valeur;
+			}
+		}
+		if(!function_exists('iniTailleToHuman')) {
+			function iniTailleToHuman($octets) {
+				if($octets >= PHP_INT_MAX) { return 'illimitée'; }
+				if($octets >= 1073741824) { return round($octets / 1073741824 * 100) / 100 . ' Go'; }
+				if($octets >= 1048576) { return round($octets / 1048576 * 100) / 100 . ' Mo'; }
+				if($octets >= 1024) { return round($octets / 1024) . ' Ko'; }
+				return $octets . ' o';
+			}
+		}
+
+		/* Taille maximale d'un fichier déposé - suit php.ini :
+			la plus petite valeur entre upload_max_filesize et post_max_size */
+		$Config->max_upload = min(
+			iniTailleToBytes(ini_get('upload_max_filesize') ?: '2M'),
+			iniTailleToBytes(ini_get('post_max_size') ?: '8M')
+		);
 	
 /**************************************************/
 /* Gestion des absences - si le module est activé */
@@ -347,6 +380,7 @@ $Config->getConfig = function() {
 	$output['session'] 	= $user->getId();
 	$output['name' ]	= $user->getName();
 	$output['statut' ]	= $user->getStatut();
+	$output['max_upload'] = $Config->max_upload;	// Taille maximale d'envoi d'un fichier, d'après php.ini (lecture seule)
 	
 	return $output;
 };
