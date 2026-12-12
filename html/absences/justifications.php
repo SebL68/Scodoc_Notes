@@ -466,8 +466,20 @@
 			let date_debut = new Date(document.querySelector("[name=date_debut]").value);
 			let date_fin = new Date(document.querySelector("[name=date_fin]").value);
 
-			if(date_debut > date_fin) {
+			/* Les comparaisons avec une date invalide (NaN) renvoient toujours false :
+				le test doit être fait explicitement */
+			if(isNaN(date_debut) || isNaN(date_fin)) {
+				message("Dates invalides - merci de vérifier les dates de début et de fin.");
+				return;
+			}
+			if(date_debut >= date_fin) {
 				message("La date de fin doit être après la date de début.");
+				return;
+			}
+			/* Limite de durée : protège aussi calculMenstruel() d'une boucle jour par jour interminable */
+			const DUREE_MAX_JOURS = 365;
+			if(date_fin - date_debut > DUREE_MAX_JOURS * 24 * 3600 * 1000) {
+				message("La durée du justificatif ne peut pas dépasser " + DUREE_MAX_JOURS + " jours.");
 				return;
 			}
 
@@ -513,7 +525,8 @@
 					};
 					document.querySelector(".firstLine:nth-child(5)").insertAdjacentHTML("afterend" ,newJustifLine(justif));
 				} else {
-					displayError("Un problème est survenu.")
+					/* Le serveur peut renvoyer une erreur explicite (dates, Scodoc, ...) */
+					displayError(JSON?.erreur ?? JSON?.problem ?? "Un problème est survenu.");
 				}
 				document.querySelector(".wait").style.display = "none";
 				document.querySelector("form").reset();

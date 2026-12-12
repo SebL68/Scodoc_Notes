@@ -653,6 +653,14 @@ class Scodoc{
 			) 
 		);
 
+		/* Si Scodoc refuse la création (dates invalides, doublon...),
+			on remonte son message au lieu d'échouer sur un accès à une propriété inexistante */
+		if(!isset($r->success[0]->message->justif_id)) {
+			return [
+				'problem' => $r->errors[0]->message ?? 'La création du justificatif a échoué.'
+			];
+		}
+
 
 		/*if($menstruel != false && count($r->errors) == 0) {
 			return [
@@ -675,6 +683,9 @@ class Scodoc{
 					'result' => "OK"
 				];
 			}
+			return [
+				'problem' => "Le justificatif a été créé, mais son fichier n'a pas pu être importé dans Scodoc."
+			];
 		} else {
 			return $r;
 		}

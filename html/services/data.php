@@ -411,6 +411,26 @@
 				sanitize($_POST['date_fin']);
 				sanitize($_POST['menstruel'] ?? '');
 
+				/* Validation stricte des dates - le contrôle client peut être contourné :
+					format datetime-local (AAAA-MM-JJTHH:MM), date calendaire réelle,
+					ordre et durée cohérents */
+				$tsDates = [];
+				foreach(['date_debut', 'date_fin'] as $champ) {
+					if(!preg_match('/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/', $_POST[$champ] ?? '', $matches)
+						|| !checkdate((int)$matches[2], (int)$matches[3], (int)$matches[1])
+						|| (int)$matches[4] > 23
+						|| (int)$matches[5] > 59) {
+						returnError('Dates invalides.');
+					}
+					$tsDates[$champ] = strtotime($_POST[$champ]);
+				}
+				if($tsDates['date_fin'] <= $tsDates['date_debut']) {
+					returnError('La date de fin doit être après la date de début.');
+				}
+				if($tsDates['date_fin'] - $tsDates['date_debut'] > 31 * 86400) {
+					returnError("La durée maximale d'un justificatif est de 31 jours.");
+				}
+
 				$Scodoc = new Scodoc();
 
 				$output = $Scodoc->setJustif(
