@@ -52,58 +52,221 @@ class releveBUT extends HTMLElement {
 		fetch("services/data.php?q=listeNotes&eval=" + idEval)
 		.then(r=>r.json())
 		.then(liste=>{
-			let histogramme = document.createElement("div");
 			/* this = le bouton (liaison d'écouteur directe) : on atteint
 			   le composant via l'hôte de la racine ombre. */
-			this.getRootNode().host.styleHistogramme();
-
-			var graph = "";
+			let composant = this.getRootNode().host;
+			let contenu;
 			if(liste[0] == "too low") {
-				histogramme.className = "histogramme";
-				histogramme.innerHTML = "<div class=histo_carte><p class=histo_vide>Pas assez d'étudiants pour afficher les données.</p></div>";
+				contenu = "<p class=histo_vide>Pas assez d'étudiants pour afficher les données.</p>";
 			} else {
 				let bucket = new Array(21).fill(0);
 				liste.forEach(note=>{
 					bucket[Math.floor(note)]++;
 				})
-				//bucket[19] += bucket.pop();
-				let bucketMax = Math.max(...bucket);
-
-				bucket.forEach((nb, index)=>{
-					graph += `<div class=histo_max title="Note ${index} : ${nb} étudiant${nb > 1 ? "s" : ""}">
-						<div class="histo_visu${(noteActuelle==index)?" focus":""}" style=height:${nb/bucketMax*100}%>
-							<div class=histo_value>${nb || ""}</div>
-							<div class=histo_index>${index}</div>
-						</div>
-					</div>`;
-				})
-
-				histogramme.className = "histogramme";
-				histogramme.innerHTML = `<div class=histo_carte>
+				contenu = `
 					<div class=histo_entete><p>Nombre d'étudiants par note</p><span>Échap ou clic pour fermer</span></div>
-					<div class=histo_graph>${graph}</div>
-				</div>`;
+					<div class=histo_graph>${composant.barresHistogramme(bucket, noteActuelle)}</div>`;
 			}
-
-			histogramme.setAttribute("role", "dialog");
-			histogramme.setAttribute("aria-label", "Histogramme des notes de la promotion (Échap ou clic pour fermer)");
-			histogramme.tabIndex = -1;
-
-			function fermerHistogramme() {
-				histogramme.remove();
-				document.removeEventListener("keydown", surTouche);
-			}
-			function surTouche(ev) {
-				if (ev.key === "Escape") {
-					fermerHistogramme();
-				}
-			}
-			histogramme.addEventListener("click", fermerHistogramme);
-			document.addEventListener("keydown", surTouche);
-
-			document.body.appendChild(histogramme);
-			histogramme.focus();
+			composant.ouvrirHistogramme(contenu, "Histogramme des notes de la promotion");
 		})		
+	}
+
+	/*******************************/
+	/* Histogrammes par niveau (UE, ressource, semestre)
+	   Passerelle uniquement : le composant doit recevoir l'attribut
+	   "semestre-id" (sous Scodoc, aucun bouton n'est rendu). */
+
+	/* Bouton d'histogramme posé dans les blocs UE / module / semestre */
+	boutonHistogrammeNiveau(niveau, code, libelle) {
+		if(!this.getAttribute("semestre-id") || !config.histogramme) {
+			return "";
+		}
+		return `
+			<button type=button class=btn_histogramme_niveau data-histo-niveau="${niveau}" data-histo-code="${code}" aria-label="Afficher la répartition de la promotion — ${libelle}">
+				<svg pathLength="100" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20v-6M6 20V10M18 20V4"/></svg>
+			</button>`;
+	}
+
+	clicHistogrammeNiveau(ev) {
+		/* this = le bouton (liaison d'écouteur directe) */
+		ev.stopPropagation();	/* ne pas déclencher la réduction du bloc UE / module */
+		this.getRootNode().host.afficherHistogrammeNiveau(this);
+	}
+
+	afficherHistogrammeNiveau(bouton) {
+		let composant = bouton.getRootNode().host;
+		let niveau = bouton.dataset.histoNiveau;		// semestre | ue | ressource
+		let code = bouton.dataset.histoCode;
+		let titre = niveau == "semestre" ? "Moyenne du semestre — promotion"
+			: `Moyenne de ${code} — promotion`;
+
+		/* La fenêtre s'ouvre immédiatement : côté serveur, deux appels
+		   (bulletin + resultats) prennent une à deux secondes. */
+		let boite = composant.ouvrirHistogramme(
+			"<p class=histo_vide>Chargement de la répartition de la promotion …</p>",
+			`Histogramme — ${titre}`
+		);
+
+		composant._histosSemestre().then(histos=>{
+			if(!boite.isConnected) { return; }		/* fenêtre fermée entre-temps */
+			let donnee = niveau == "semestre" ? histos.semestre
+				: niveau == "ue" ? (histos.ues || {})[code]
+				: (histos.ressources || {})[code];
+			let maNote = composant.moyennePerso(niveau, code);
+			let piedNote = (donnee && !Array.isArray(donnee))
+				? `D'après les moyennes officielles Scodoc — ${donnee.n} étudiant${donnee.n > 1 ? "s" : ""}`
+				  + (maNote !== null ? ` · Votre moyenne&nbsp;: <b>${maNote.toFixed(2)}</b>` : "")
+				: "";
+			boite.querySelector(".histo_carte").innerHTML = composant.construireHistogramme(donnee, maNote, titre, piedNote);
+		}).catch(()=>{
+			if(!boite.isConnected) { return; }
+			boite.querySelector(".histo_carte").innerHTML = "<p class=histo_vide>Les données de la promotion ne sont pas disponibles pour le moment.</p>";
+		});
+	}
+
+	/* Répartition de la promotion pour tout le semestre : une seule requête
+	   groupée (côté serveur : bulletin + resultats), mémorisée pour le
+	   composant. En cas d'échec, la promesse est vidée pour réessayer au
+	   clic suivant. */
+	_histosSemestre() {
+		if(!this._promesseHistos) {
+			/* nip de l'étudiant consulté (personnels) ; les étudiants peuvent
+			   passer le leur, le serveur vérifie que c'est bien le leur */
+			let nip = this._donneesReleve?.etudiant?.code_nip;
+			this._promesseHistos = fetch("services/data.php?q=histosSemestre&semestre=" + this.getAttribute("semestre-id") + (nip ? "&etudiant=" + encodeURIComponent(nip) : ""))
+				.then(r=>{
+					if(!r.ok) { throw new Error("HTTP " + r.status); }
+					return r.json();
+				})
+				.then(donnees=>{
+					if(donnees.erreur) { throw new Error(donnees.erreur); }
+					return donnees;
+				})
+				.catch(erreur=>{
+					this._promesseHistos = null;
+					throw erreur;
+				});
+		}
+		return this._promesseHistos;
+	}
+
+	/* Moyenne personnelle de l'étudiant, recalculée depuis le relevé
+	   (coef. officiels) pour situer sa moyenne dans l'histogramme :
+	   ressource = pondérée (coef. des évaluations) ;
+	   UE = pondérée (coef. des modules) + bonus - malus ;
+	   semestre = moyenne simple des moyennes d'UE. */
+	moyennePerso(niveau, code) {
+		let data = this._donneesReleve;
+		if(!data) { return null; }
+
+		let moyenneRessource = {};
+		Object.entries({...(data.ressources || {}), ...(data.saes || {})}).forEach(([codeModule, mod]) => {
+			let coefs = {};
+			let notes = {};
+			(mod.evaluations || []).forEach(ev=>{
+				coefs[ev.id] = parseFloat(ev.coef) || 0;
+				if(ev.note && isFinite(parseFloat(ev.note.value))) {
+					notes[ev.id] = parseFloat(ev.note.value);
+				}
+			});
+			let m = this._moyennePonderee(notes, coefs);
+			if(m !== null) { moyenneRessource[codeModule] = m; }
+		});
+
+		if(niveau == "ressource") {
+			return moyenneRessource[code] ?? null;
+		}
+
+		let moyenneUE = {};
+		Object.entries({...(data.ues || {}), ...(data.ues_capitalisees || {})}).forEach(([nomUE, dataUE]) => {
+			let coefs = {};
+			Object.entries({...(dataUE.ressources || {}), ...(dataUE.saes || {})}).forEach(([codeModule, mod]) => {
+				coefs[codeModule] = parseFloat(mod.coef) || 0;
+			});
+			let ajustement = (parseFloat(dataUE.bonus) || 0) - (parseFloat(dataUE.malus) || 0);
+			let notesModule = {};
+			Object.keys(coefs).forEach(c => {
+				if(moyenneRessource[c] !== undefined) { notesModule[c] = moyenneRessource[c]; }
+			});
+			let m = this._moyennePonderee(notesModule, coefs);
+			if(m !== null) { moyenneUE[nomUE] = m + ajustement; }
+		});
+
+		if(niveau == "ue") {
+			return moyenneUE[code] ?? null;
+		}
+
+		let valeurs = Object.values(moyenneUE);
+		return valeurs.length ? valeurs.reduce((a, b) => a + b, 0) / valeurs.length : null;
+	}
+
+	_moyennePonderee(notes, coefs) {
+		let numerateur = 0;
+		let denominateur = 0;
+		Object.entries(coefs).forEach(([id, coef]) => {
+			if(notes[id] !== undefined) {
+				numerateur += notes[id] * coef;
+				denominateur += coef;
+			}
+		});
+		return denominateur > 0 ? numerateur / denominateur : null;
+	}
+
+	/* Construction du contenu de la carte d'histogramme (niveaux UE / ressource / semestre) */
+	construireHistogramme(donnee, noteFocus, titre, piedNote) {
+		if(!donnee) {
+			return "<p class=histo_vide>Aucune donnée disponible pour ce niveau.</p>";
+		}
+		if(Array.isArray(donnee) && donnee[0] === "too low") {
+			return "<p class=histo_vide>Pas assez d'étudiants pour afficher les données.</p>";
+		}
+		let noteMoi = (noteFocus === null || noteFocus === undefined || !isFinite(noteFocus)) ? null : Math.floor(noteFocus);
+		return `
+			<div class=histo_entete><p>${titre}</p><span>Échap ou clic pour fermer</span></div>
+			<div class=histo_graph>${this.barresHistogramme(donnee.buckets, noteMoi)}</div>
+			${piedNote ? `<p class=histo_note>${piedNote}</p>` : ""}`;
+	}
+
+	/* Les 21 barres de l'histogramme (partagées avec l'histogramme par évaluation) */
+	barresHistogramme(bucket, noteFocus) {
+		let bucketMax = Math.max(...bucket);
+		let graph = "";
+		bucket.forEach((nb, index)=>{
+			graph += `<div class=histo_max title="Note ${index} : ${nb} étudiant${nb > 1 ? "s" : ""}">
+				<div class="histo_visu${(noteFocus==index)?" focus":""}" style=height:${nb/bucketMax*100}%>
+					<div class=histo_value>${nb || ""}</div>
+					<div class=histo_index>${index}</div>
+				</div>
+			</div>`;
+		})
+		return graph;
+	}
+
+	/* Fenêtre modale de l'histogramme (injectée dans document.body, hors shadow DOM) */
+	ouvrirHistogramme(contenu, etiquette) {
+		this.styleHistogramme();
+		let histogramme = document.createElement("div");
+		histogramme.className = "histogramme";
+		histogramme.innerHTML = `<div class=histo_carte>${contenu}</div>`;
+		histogramme.setAttribute("role", "dialog");
+		histogramme.setAttribute("aria-label", etiquette + " (Échap ou clic pour fermer)");
+		histogramme.tabIndex = -1;
+
+		function fermerHistogramme() {
+			histogramme.remove();
+			document.removeEventListener("keydown", surTouche);
+		}
+		function surTouche(ev) {
+			if (ev.key === "Escape") {
+				fermerHistogramme();
+			}
+		}
+		histogramme.addEventListener("click", fermerHistogramme);
+		document.addEventListener("keydown", surTouche);
+
+		document.body.appendChild(histogramme);
+		histogramme.focus();
+		return histogramme;
 	}
 
 	/* L'histogramme est injecté dans document.body, hors du shadow DOM :
@@ -226,6 +389,12 @@ class releveBUT extends HTMLElement {
 	text-align: center;
 	opacity: .7;
 }
+.histo_note{
+	margin: 20px 0 0;	/* laisse le dégagement aux étiquettes d'index sous le graphe */
+	text-align: center;
+	font-size: 12px;
+	opacity: .75;
+}
 @keyframes histoCroissance{
 	from{ transform: scaleY(0); }
 }`;
@@ -237,6 +406,8 @@ class releveBUT extends HTMLElement {
 	}
 
 	set showData(data) {
+		this._donneesReleve = data;		/* conservée pour le calcul des moyennes personnelles (histogrammes) */
+
 		this.showInformations(data);
 		this.showSemestre(data);
 		this.showCartes(data);
@@ -260,6 +431,9 @@ class releveBUT extends HTMLElement {
 		})
 		this.shadow.querySelectorAll(".btn_histogramme").forEach(e => {
 			e.addEventListener("click", this.afficherHistogramme)
+		})
+		this.shadow.querySelectorAll(".btn_histogramme_niveau").forEach(e => {
+			e.addEventListener("click", this.clicHistogrammeNiveau)
 		})
 
 		this.shadow.children[0].classList.add("ready");
@@ -561,7 +735,7 @@ class releveBUT extends HTMLElement {
 		this.shadow.querySelector(".dateInscription").innerHTML += this.ISOToDate(data.semestre.inscription);
 		let output = `
 			<div>
-				<div class=enteteSemestre>Moyenne</div><div class=enteteSemestre>${this.noteColorisee(data.semestre.notes.value)}</div>
+				<div class=enteteSemestre>Moyenne&nbsp;${this.boutonHistogrammeNiveau("semestre", "", "semestre")}</div><div class=enteteSemestre>${this.noteColorisee(data.semestre.notes.value)}</div>
 				<div class=rang>Rang :</div><div class=rang>${data.semestre.rang.value} / ${data.semestre.rang.total}</div>
 				<div>Max. promo. :</div><div>${data.semestre.notes.max}</div>
 				<div>Moy. promo. :</div><div>${data.semestre.notes.moy}</div>
@@ -777,6 +951,11 @@ class releveBUT extends HTMLElement {
 					<div>Abs&nbsp;N.J.</div><div>${dataUE.absences?.injustifie || 0}</div>
 					<div>Total</div><div>${dataUE.absences?.total || 0}</div>
 				</div>*/
+				/* Histogramme promo : pas pour les UE capitalisées (leurs modules
+				   n'existent plus dans les évaluations du semestre) */
+				if(!dataUE.date_capitalisation){
+					output += this.boutonHistogrammeNiveau("ue", ue, `moyenne de l'UE ${ue}`);
+				}
 				output += "</div>";
 
 				if(!dataUE.date_capitalisation){
@@ -897,18 +1076,17 @@ class releveBUT extends HTMLElement {
 				<div id="Module_${numero.replace(/[^a-zA-Z0-9]/g, "")}">
 					<div class=module>
 						<h3>${this.URL(content.url, `${numero} - ${content.titre}`)}</h3>
-						<div>
-							<div class=moyenne>Moyenne&nbsp;indicative&nbsp;:&nbsp;${content.moyenne.value}</div>
-							<div class=info>
-								Classe&nbsp;:&nbsp;${content.moyenne.moy}&nbsp;- 
-								Max&nbsp;:&nbsp;${content.moyenne.max}&nbsp;-
-								Min&nbsp;:&nbsp;${content.moyenne.min} 
-							</div>
-						</div>
+						${(content.moyenne?.value != null || content.moyenne?.moy != null) ? `
+						<div class=module_stats>
+							${(content.moyenne?.value != null) ? `<div class=moyenne>Moyenne&nbsp;:&nbsp;${content.moyenne.value}</div>` : ""}
+							${(content.moyenne?.rang != null) ? `<div class=rang>Rang&nbsp;:&nbsp;${content.moyenne.rang}&nbsp;/&nbsp;${content.moyenne.total}</div>` : ""}
+							${(content.moyenne?.moy != null) ? `<div class=info>Min&nbsp;:&nbsp;${content.moyenne.min}&nbsp;-&nbsp;Max&nbsp;:&nbsp;${content.moyenne.max}</div>` : ""}
+						</div>` : ""}
 						<div class=absences>
 							<div>Abs&nbsp;inj.</div><div>${content.absences?.injustifie || 0}</div>
 							<div>Total</div><div>${content.absences?.total || 0}</div>
 						</div>
+						${this.boutonHistogrammeNiveau("ressource", numero, numero)}
 					</div>
 					${this.evaluation(content.evaluations)}
 				</div>

@@ -335,6 +335,29 @@ h3{
 	animation: pioupiou 1s infinite linear;
 	stroke-dasharray: 3;
 }
+
+/* Bouton d'histogramme par niveau (UE, ressource, semestre) — passerelle
+   uniquement : rendu seulement si l'attribut "semestre-id" est présent */
+.btn_histogramme_niveau{
+	display: inline-flex;
+	align-items: center;
+	cursor: pointer;
+	opacity: .35;
+	background: none;
+	border: none;
+	padding: 4px;
+	border-radius: 4px;
+	color: inherit;
+	vertical-align: middle;
+}
+.module:hover>.btn_histogramme_niveau,
+.ue:hover>.btn_histogramme_niveau,
+.infoSemestre>div:hover .btn_histogramme_niveau,
+.btn_histogramme_niveau:focus-visible {
+	opacity: 1;
+	animation: pioupiou 1s infinite linear;
+	stroke-dasharray: 3;
+}
 @keyframes pioupiou {
 	100% { stroke-dashoffset: -6;}
 }
@@ -616,6 +639,10 @@ section>div.cartesGrille{
 
 /* Impression : le relevé complet se déploie sur papier/PDF */
 @media print {
+	.btn_histogramme,
+	.btn_histogramme_niveau{
+		display: none !important;
+	}
 	.enOnglets .onglets{
 		display: none !important;
 	}

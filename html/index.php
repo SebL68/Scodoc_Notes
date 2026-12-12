@@ -486,7 +486,7 @@
 						footer += `
 						</div>`;
 					}
-					document.querySelector(".releve").innerHTML = "<releve-but tabs></releve-but>";
+					document.querySelector(".releve").innerHTML = `<releve-but tabs semestre-id="${semestre}"></releve-but>`;
 
 					let releve = document.querySelector("releve-but");
 					releve.config = {

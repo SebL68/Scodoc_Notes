@@ -76,6 +76,11 @@
 	Relevé de note de l'étudiant au format JSON
 			Exemple : https://notes.iutmulhouse.uha.fr/services/data.php?q=relevéEtudiant&semestre=SEM8871&etudiant=alexandre@uha.fr
 	
+	0	get histosSemestre :
+	Répartition des moyennes de la promotion pour un semestre (semestre, UE, ressources/SAÉ)
+	D'après les moyennes officielles Scodoc (bulletin + resultats) - deux appels, sans cache
+			Exemple : https://notes.iutmulhouse.uha.fr/services/data.php?q=histosSemestre&semestre=871
+	
 	0	get modules :
 	Récupère les modules d'un semestre
 			Exemple : https://notes.iutmulhouse.uha.fr/services/data.php?q=modules&semestre=871
@@ -253,6 +258,26 @@
 				}
 				$Scodoc = new Scodoc();
 				$output = $Scodoc->getNotesEval($_GET['eval']);
+			break;
+
+			case 'histosSemestre':
+				if($_GET['semestre'] == ''){ returnError(); }
+				sanitize($_GET['semestre']);
+				if($Config->histogramme != true) {
+					returnError("L'histogramme n'est pas activé");
+				}
+				/* nip optionnel : celui de l'étudiant consulté (personnels).
+				   Les étudiants ne peuvent passer que le leur ; c'est lui qui
+				   fixe le département soumis à la règle de masquage. */
+				if(isset($_GET['etudiant'])) {
+					sanitize($_GET['etudiant']);
+					if($user->getStatut() < PERSONNEL && $_GET['etudiant'] != $user->getId()){ returnError(); }
+				}
+				$Scodoc = new Scodoc();
+				$output = $Scodoc->getHistogrammesSemestre(
+					$_GET['semestre'],
+					$_GET['etudiant'] ?? $user->getId()
+				);
 			break;
 			
 			case 'modules':

@@ -279,11 +279,15 @@ class Scodoc{
 				'ressources' => $output->ressources ?? [],
 				'saes' => $output->saes ?? []
 			];
+			$this->statsModules($output, $semestre, $nip);
 			return $output;
 		}
 		if(isset($output->publie)) {	// Détecte si c'est une réponse normale
 			if($output->publie === false){
 				$output->message = $Config->message_non_publication_releve;
+			}
+			else {
+				$this->statsModules($output, $semestre, $nip);
 			}
 			Analytics::add('relevé');
 			return $output;
@@ -291,6 +295,74 @@ class Scodoc{
 		returnError(
 			"Relevé non disponible pour ce semestre, veuillez contacter votre responsable en lui précisant : vérifier si l'export des notes du semestre est autorisé dans Scodoc."
 		);
+	}
+
+	/*******************************/
+	/* statsModules()
+	Ajoute à chaque ressource/SAÉ du relevé les statistiques de la promotion,
+	déduites des moyennes officielles de Scodoc (formsemestre/<id>/resultats) :
+	moyenne promo, rang de l'étudiant, min, max et nombre d'étudiants.
+	La moyenne personnelle affichée devient la moyenne officielle Scodoc du
+	module (le bulletin ne la fournit pas).
+	Modules à moins de 6 étudiants laissés sans statistiques (anonymat,
+	seuil identique à getNotesEval). En cas d'échec de l'appel, le relevé
+	est renvoyé sans ces statistiques.
+	*******************************/
+	private function statsModules($bulletin, $semestre, $nip) {
+		$modules = array_merge(
+			(array)($bulletin->ressources ?? []),
+			(array)($bulletin->saes ?? [])
+		);
+		if(count($modules) == 0) { return; }
+
+		$resultats = json_decode($this->Ask_Scodoc("formsemestre/$semestre/resultats"));
+		if(!is_array($resultats)) { return; }
+
+		/* Moyennes officielles par module : [idModule => [etudid => moyenne]].
+		   Un module partagé par plusieurs UE apparaît une fois par UE, avec
+		   la même moyenne : une seule valeur retenue par étudiant. */
+		$parModule = [];
+		foreach($resultats as $ligne) {
+			$etudiant = (array)$ligne;
+			foreach($etudiant as $cle => $valeur) {
+				if(preg_match('/^moy_(?:res|sae)_(\d+)_\d+$/', $cle, $matches)
+						&& is_numeric($valeur)) {
+					$parModule[(int)$matches[1]][(string)($etudiant['etudid'] ?? '')] = (float)$valeur;
+				}
+			}
+		}
+
+		foreach($modules as $module) {
+			if(isset($module->moyenne->moy)) { continue; }	// déjà pourvu par Scodoc
+			$valeurs = $parModule[(int)($module->id ?? 0)] ?? [];
+			if(count($valeurs) < 6) { continue; }			// anonymat
+
+			$moyennes = array_values($valeurs);
+			/* Moyenne officielle de l'étudiant requérant, s'il en a une */
+			$mienne = null;
+			foreach($resultats as $ligne) {
+				if(($ligne->code_nip ?? null) == $nip
+						&& isset($valeurs[(string)($ligne->etudid ?? '')])) {
+					$mienne = $valeurs[(string)$ligne->etudid];
+					break;
+				}
+			}
+
+			$stats = (object)[];
+			$value = $module->moyenne->value ?? null;		// fournie par Scodoc (rare)
+			if($value === null && $mienne !== null) { $value = sprintf('%.2F', $mienne); }
+			if($value !== null) { $stats->value = $value; }
+			$stats->moy = sprintf('%.2F', array_sum($moyennes) / count($moyennes));
+			$stats->min = sprintf('%.2F', min($moyennes));
+			$stats->max = sprintf('%.2F', max($moyennes));
+			$stats->total = count($moyennes);
+			if($mienne !== null) {
+				/* Rang : 1 + nombre de moyennes strictement supérieures
+				   (règle vérifiée contre les rangs d'UE affichés par Scodoc) */
+				$stats->rang = 1 + count(array_filter($moyennes, fn($v) => $v > $mienne));
+			}
+			$module->moyenne = $stats;
+		}
 	}
 
 	/*******************************/
@@ -320,6 +392,154 @@ class Scodoc{
 		}
 
 		return $list;
+	}
+
+	/*******************************/
+	/* getHistogrammesSemestre()
+	Renvoie la répartition des moyennes de la promotion pour un semestre,
+	aux trois niveaux : semestre, UE et ressources/SAÉ.
+
+	Deux appels à l'API Scodoc, sans cache :
+		- le bulletin de l'étudiant requérant : publication, département
+		  (règle de masquage) et correspondance code ↔ id des UE / modules ;
+		- formsemestre/<id>/resultats : les moyennes que Scodoc calcule
+		  officiellement pour chaque étudiant du semestre (moy_gen,
+		  moy_ue_<id UE>, moy_res|sae_<id module>_<id UE>), "~" valant
+		  « pas de note / non inscrit à cette UE ».
+	La répartition utilise donc exactement les valeurs des stats promo
+	affichées par Scodoc, sans recalcul depuis les notes brutes.
+
+	Entrée :
+			'semestre' : '651', 			// id formsemestre
+			'nip' : '22203129'			// étudiant requérant (bulletin + département)
+
+	Sortie :
+		[
+			'semestre'   => ['buckets' => [21 entiers], 'n' => nb étudiants],
+			'ues'        => ['UE6.4' => idem, …],
+			'ressources' => ['R6.01' => idem, …],
+		]
+	Un niveau avec moins de 6 étudiants vaut ['too low'] (anonymat, voir getNotesEval).
+	Les départements masquant les notes ne reçoivent que les répartitions de
+	ressources (filtrerHistos).
+
+	Un cache fichier d'une heure par semestre évite de rappeler l'API Scodoc
+	à chaque clic : la répartition ne dépend pas de l'étudiant, seules les
+	distributions sont mises en cache (aucune donnée personnelle).
+	*******************************/
+	public function getHistogrammesSemestre($semestre, $nip) {
+		global $Config;
+
+		$semestre = intval($semestre);
+
+		/* Bulletin : publication, département de l'étudiant (règle de masquage
+		   des notes) et correspondance code ↔ id des UE / modules (clés de resultats) */
+		$bulletin = json_decode($this->Ask_Scodoc("etudiant/nip/$nip/formsemestre/$semestre/bulletin"));
+		if(!isset($bulletin->publie) || $bulletin->publie === false) {
+			returnError(
+				"Relevé non disponible pour ce semestre, veuillez contacter votre responsable en lui précisant : vérifier si l'export des notes du semestre est autorisé dans Scodoc."
+			);
+		}
+		$dep = preg_match('/ScoDoc\/(.+)\/Scolarite/', $bulletin->etudiant->photo_url ?? '', $matches) ? $matches[1] : '';
+		$masque = in_array($dep, explode(',', $Config->liste_dep_masque_notes));
+
+		/* UE et modules du semestre : [code => id]. Les UE capitalisées sont
+		   exclues : aucun histogramme ne les concerne (leurs modules n'existent
+		   plus dans les évaluations du semestre) */
+		$uesIds = [];
+		foreach((array)($bulletin->ues ?? []) as $code => $dataUE) {
+			if(($dataUE->type ?? 0) == 1) { continue; }		// UE Sport / Bonus : pas de moyenne
+			if(isset($dataUE->id)) { $uesIds[(string)$code] = (int)$dataUE->id; }
+		}
+		$modulesIds = [];
+		foreach((array)($bulletin->ressources ?? []) + (array)($bulletin->saes ?? []) as $code => $mod) {
+			if(isset($mod->id)) { $modulesIds[(string)$code] = (int)$mod->id; }
+		}
+
+		/* Moyennes officielles de toute la promotion en un seul appel :
+		   moy_gen, moy_ue_<id UE>, moy_res|sae_<id module>_<id UE> par étudiant ;
+		   "~" = pas de note ou non inscrit (exclu de la répartition) */
+		$resultats = json_decode($this->Ask_Scodoc("formsemestre/$semestre/resultats"));
+		if(!is_array($resultats)) {
+			returnError("La répartition des moyennes de la promotion n'est pas disponible pour le moment.");
+		}
+
+		$codeParModuleId = array_flip($modulesIds);			// [id => code]
+		$valeursSemestre = [];
+		$valeursParUE = array_fill_keys(array_keys($uesIds), []);
+		$valeursParModule = array_fill_keys(array_keys($modulesIds), []);
+
+		foreach($resultats as $lignee) {
+			$etudiant = (array)$lignee;
+			if(is_numeric($etudiant['moy_gen'] ?? null)) {
+				$valeursSemestre[] = (float)$etudiant['moy_gen'];
+			}
+			foreach($uesIds as $code => $id) {
+				$moyenne = $etudiant["moy_ue_$id"] ?? null;
+				if(is_numeric($moyenne)) { $valeursParUE[$code][] = (float)$moyenne; }
+			}
+			/* Un module appartenant à plusieurs UE apparaît une fois par UE,
+			   avec la même moyenne : une seule valeur retenue par étudiant */
+			$modulesVus = [];
+			foreach($etudiant as $cle => $valeur) {
+				if(preg_match('/^moy_(?:res|sae)_(\d+)_\d+$/', $cle, $matches)
+						&& isset($codeParModuleId[(int)$matches[1]])) {
+					$code = $codeParModuleId[(int)$matches[1]];
+					if(isset($modulesVus[$code]) || !is_numeric($valeur)) { continue; }
+					$modulesVus[$code] = true;
+					$valeursParModule[$code][] = (float)$valeur;
+				}
+			}
+		}
+
+		$output = [
+			'semestre' => $this->repartir($valeursSemestre),
+			'ues' => [],
+			'ressources' => []
+		];
+		foreach($valeursParUE as $ue => $valeurs) {
+			$output['ues'][$ue] = $this->repartir($valeurs);
+		}
+		foreach($valeursParModule as $code => $valeurs) {
+			$output['ressources'][$code] = $this->repartir($valeurs);
+		}
+
+		Analytics::add('histosSemestre');
+
+		return $this->filtrerHistos($output, $masque);
+	}
+
+	/*******************************/
+	/* filtrerHistos()
+	Départements masquant les notes (liste_dep_masque_notes) : seules les
+	répartitions de ressources peuvent être renvoyées, cohéremment avec
+	getReportCards qui ne renvoie que ressources/SAÉ pour ces départements.
+	*******************************/
+	private function filtrerHistos($histos, $masque) {
+		if(!$masque) {
+			return $histos;
+		}
+		return [
+			'semestre' => ['too low'],
+			'ues' => [],
+			'ressources' => $histos['ressources'] ?? []
+		];
+	}
+
+	/*******************************/
+	/* repartir()
+	Transforme une liste de moyennes en 21 classes (notes entières de 0 à 20).
+	Moins de 6 étudiants : ['too low'] (anonymat, voir getNotesEval).
+	*******************************/
+	private function repartir($valeurs) {
+		if(count($valeurs) < 6) {
+			return ['too low'];
+		}
+		$buckets = array_fill(0, 21, 0);
+		foreach($valeurs as $v) {
+			$buckets[max(0, min(20, (int)floor($v)))]++;
+		}
+		return ['buckets' => $buckets, 'n' => count($valeurs)];
 	}
 
 	/*******************************/

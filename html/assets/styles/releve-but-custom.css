@@ -26,6 +26,18 @@ main{
 .dateInscription{
 	display: none;
 }
+/* Statistiques officielles des modules (passerelle) : moyenne, rang, min et
+   max de la promotion — empilées à droite comme dans la Synthèse ; masquées
+   par défaut dans le CSS partagé du composant (releve-but.css), visibles ici */
+.module>div.module_stats{
+	display: block;
+	text-align: right;
+	white-space: nowrap;	/* évite la césure « Min / Max » sur deux lignes */
+}
+.module_stats .moyenne,
+.module_stats .info{
+	display: block;
+}
 .ue a{
 	display: none;
 }
