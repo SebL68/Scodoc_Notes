@@ -125,6 +125,35 @@ section>div:nth-child(1){
 /************/
 /* Semestre */
 /************/
+.badgesSemestre{
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin-top: 8px;
+}
+.badgesSemestre:empty{
+	display: none;
+}
+.badge_chip{
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 3px 12px;
+	border-radius: 999px;
+	background: var(--secondaire);
+	color: var(--secondaire-contenu);
+	font-size: 13px;
+	font-weight: 600;
+	cursor: default;
+}
+.badge_icon{
+	width: 18px;
+	height: 18px;
+	object-fit: contain;
+}
+.badge_nom{
+	white-space: nowrap;
+}
 .flex{
 	display: flex;
 	flex-wrap: wrap;

@@ -494,6 +494,7 @@ class releveBUT extends HTMLElement {
 		<!--------------------------->
 		<section ${onglets ? "data-panneau=infos" : ""}>
 			<h2>Semestre </h2>
+			<div class=badgesSemestre></div>
 			<div class=flex>
 				<div class=infoSemestre></div>
 				<div>
@@ -842,6 +843,40 @@ class releveBUT extends HTMLElement {
 			this.shadow.querySelector(".decision").innerHTML = "Décision jury: " + (data.semestre.decision?.code || "");
 		}*/
 		this.shadow.querySelector("#ects_tot").innerHTML = "ECTS&nbsp;:&nbsp;" + (data.semestre.ECTS?.acquis ?? "-") + "&nbsp;/&nbsp;" + (data.semestre.ECTS?.total ?? "-");
+
+		this.showBadges(data);
+	}
+
+	/*******************************/
+	/* Badges du semestre         */
+	/*******************************/
+	showBadges(data) {
+		let zone = this.shadow.querySelector(".badgesSemestre");
+		if(!zone) { return; }
+		/* Fourni par ScoDoc dans le bulletin : badges valides durant le
+		   semestre et marqués "visibles sur les bulletins" */
+		let badges = data.semestre?.badges || [];
+		zone.innerHTML = badges
+			.map(badge => this.chipBadge(badge.badge ?? {}))
+			.join("");
+	}
+
+	/* Pastille d'un badge : icône (PNG en base64), nom et, si le
+	   département les a définis dans ScoDoc, couleurs texte/fond */
+	chipBadge(badge) {
+		if(!badge.name) { return ""; }
+		let style = "";
+		let fond = this.couleurSafe(badge.bg_color);
+		let texte = this.couleurSafe(badge.fg_color);
+		if(fond) { style += `background:${fond};`; }
+		if(texte) { style += `color:${texte};`; }
+		let icone = badge.icon
+			? `<img class=badge_icon src="data:image/png;base64,${badge.icon}" alt="">`
+			: "";
+		return `
+			<span class=badge_chip title="${this.echappe(badge.description || badge.name)}"${style ? ` style="${style}"` : ""}>
+				${icone}<span class=badge_nom>${this.echappe(badge.name)}</span>
+			</span>`;
 	}
 
 	/*******************************/
@@ -1189,6 +1224,19 @@ class releveBUT extends HTMLElement {
 			case "F": return "Mme";
 			default: return "";
 		}
+	}
+
+	echappe(txt) {
+		return String(txt ?? "").replace(
+			/[&<>"']/g,
+			c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]
+		);
+	}
+
+	/* Couleur hexadécimale uniquement (#RGB ou #RRGGBB) : tout le reste
+	   est ignoré, la valeur finissant dans un attribut style */
+	couleurSafe(couleur) {
+		return /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(couleur ?? "") ? couleur : "";
 	}
 
 	ISOToDate(ISO) {

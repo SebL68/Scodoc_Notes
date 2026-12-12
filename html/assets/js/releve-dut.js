@@ -25,6 +25,7 @@ class releveDUT extends HTMLElement {
 					<button type=submit>Télécharger le relevé au format PDF</button>
 				</form>
 			${this.showInformations(data)}
+			${this.badges(data.badges || [])}
 		`;
 
 		if(data.rang_group[0]?.group_name){
@@ -81,6 +82,48 @@ class releveDUT extends HTMLElement {
 		`;	
 		
 		return output;
+	}
+
+/**************************/
+/* Badges de l'étudiant  */
+/**************************/
+	badges(badges){
+		if(badges.length == 0){ return ""; }
+		return `
+			<div class=badgesEtudiant>
+				${badges.map(badge=>this.chipBadge(badge.badge || {})).join("")}
+			</div>`;
+	}
+
+	/* Pastille d'un badge : icône (PNG en base64), nom et, si le
+	   département les a définis dans ScoDoc, couleurs texte/fond */
+	chipBadge(badge){
+		if(!badge.name){ return ""; }
+		let style = "";
+		let fond = this.couleurSafe(badge.bg_color);
+		let texte = this.couleurSafe(badge.fg_color);
+		if(fond){ style += `background:${fond};`; }
+		if(texte){ style += `color:${texte};`; }
+		let icone = badge.icon
+			? `<img class=badge_icon src="data:image/png;base64,${badge.icon}" alt="">`
+			: "";
+		return `
+			<span class=badge_chip title="${this.echappe(badge.description || badge.name)}"${style ? ` style="${style}"` : ""}>
+				${icone}<span class=badge_nom>${this.echappe(badge.name)}</span>
+			</span>`;
+	}
+
+	echappe(txt){
+		return String(txt ?? "").replace(
+			/[&<>"']/g,
+			c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]
+		);
+	}
+
+	/* Couleur hexadécimale uniquement (#RGB ou #RRGGBB) : tout le reste
+	   est ignoré, la valeur finissant dans un attribut style */
+	couleurSafe(couleur){
+		return /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(couleur ?? "") ? couleur : "";
 	}
 
 /**************************/

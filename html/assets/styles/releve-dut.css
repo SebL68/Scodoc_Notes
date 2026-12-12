@@ -28,6 +28,36 @@ img{
 }
 
 /************************/
+/* Badges étudiant      */
+/************************/
+.badgesEtudiant{
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin: 10px;
+}
+.badge_chip{
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 3px 12px;
+	border-radius: 999px;
+	background: var(--secondaire);
+	color: var(--secondaire-contenu);
+	font-size: 13px;
+	font-weight: 600;
+	cursor: default;
+}
+.badge_icon{
+	width: 18px;
+	height: 18px;
+	object-fit: contain;
+}
+.badge_nom{
+	white-space: nowrap;
+}
+
+/************************/
 /* Zone relevé de notes */
 /************************/
 .releve button, .button{
