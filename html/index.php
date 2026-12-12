@@ -280,7 +280,8 @@
 			}
 		</script>
 		<script src="assets/js/theme.js"></script>
-		<script src="assets/js/releve-dut.js"></script>
+		<script>window.releveDutCssV = "<?=filemtime($_SERVER['DOCUMENT_ROOT'].'/assets/styles/releve-dut.css')?>";</script>
+		<script src="assets/js/releve-dut.js?v=<?=filemtime($_SERVER['DOCUMENT_ROOT'].'/assets/js/releve-dut.js')?>"></script>
 		<script>window.releveButCssV = "<?=filemtime($_SERVER['DOCUMENT_ROOT'].'/assets/styles/releve-but.css')?>";</script>
 		<script src="assets/js/releve-but.js?v=<?=filemtime($_SERVER['DOCUMENT_ROOT'].'/assets/js/releve-but.js')?>"></script>
 		<script>
@@ -448,8 +449,9 @@
 				dep = data.relevé.etudiant.dept_acronym || data.relevé.etudiant.photo_url.split("/")[2];
 				if(!data.relevé.date) { return; } // Les données ne sont pas publiées pour ce département (option passerelle).
 
-				/* Message du département : intégré à l'onglet "Infos générales" pour un BUT,
-				   sinon affiché dans la zone statique au-dessus du relevé. */
+				/* Message du département : intégré à l'onglet "Infos générales" pour un
+				   relevé publié (BUT comme DUT), sinon affiché dans la zone statique
+				   au-dessus du relevé. */
 				let message = await fetchData("getReportPageMessage&dep=" + dep);
 				let remplirMessageStatique = () => {
 					if(message.message) {
@@ -532,12 +534,58 @@
 						releve.shadowRoot.querySelector(".studentPic").src = "services/data.php?q=getStudentPic&nip=" + nip;
 					}
 				} else {
-					document.querySelector(".releve").innerHTML = "<releve-dut></releve-dut>";
-					document.querySelector("releve-dut").showData = [data.relevé, semestre, nip];
-					<?php if($Config->releve_PDF == false){ ?>
-						document.querySelector("releve-dut").hidePDF = false;
-					<?php } ?>
-					remplirMessageStatique();
+					let output = "";
+
+					if(config.releve_PDF && (config.liste_dep_publi_PDF == "" || config.liste_dep_publi_PDF.split(",").includes(dep))) {
+						output = `
+						<form action="services/bulletin_PDF.php?type=DUT&sem_id=${semestre}&etudiant=${nip}" target="_blank" method="post">
+							<button type="submit">Télécharger le relevé au format PDF</button>
+						</form>`;
+
+					}
+					let footer = "";
+					if (data.relevé.appreciation
+						&& data.relevé.appreciation.length>0
+						&& config.liste_dep_affichage_appreciations.split(",").includes(dep)){
+						footer = `
+						<div class="appreciations">
+							<h3>Appréciations</h3>`;
+						data.relevé.appreciation.forEach(app => {
+							footer += `
+							<p>${app.comment}</p>`;
+						});
+						footer += `
+						</div>`;
+					}
+					document.querySelector(".releve").innerHTML = `<releve-dut tabs semestre-id="${semestre}"></releve-dut>`;
+
+					let releve = document.querySelector("releve-dut");
+					releve.showData = [data.relevé, semestre, nip];
+
+					/* Contenus projetés dans les onglets (slots du composant) :
+					   "Infos générales" (message département, PDF, appréciations) */
+					let slotInfos = document.createElement("div");
+					slotInfos.setAttribute("slot", "infos-extra");
+					slotInfos.innerHTML = (message.message ? `<div class="depMessage" style="display:block"><b>Message de votre département</b><div></div></div>` : "") + footer + output;
+					if(message.message) {
+						slotInfos.querySelector(".depMessage>div").innerText = message.message;
+					}
+					releve.appendChild(slotInfos);
+
+					/* Rapport d'absences : copie neuve du squelette projetée dans
+					   l'onglet "Absences" (le bloc statique de la page reste en place) */
+					let blocAbsences = document.createElement("div");
+					blocAbsences.className = "absences";
+					blocAbsences.innerHTML = modeleAbsences;
+					blocAbsences.setAttribute("slot", "rapport-absences");
+					releve.appendChild(blocAbsences);
+
+					if(!document.body.classList.contains("personnel")){
+						document.querySelector(".nom").innerText = data.relevé.etudiant.prenom.toLowerCase();
+						releve.shadowRoot.querySelector(".studentPic").src = "services/data.php?q=getStudentPic";
+					} else {
+						releve.shadowRoot.querySelector(".studentPic").src = "services/data.php?q=getStudentPic&nip=" + nip;
+					}
 				}
 			}
 
@@ -563,7 +611,7 @@
 				bloc.querySelector(".message_rapport_absences").innerHTML = config.message_rapport_absences;
 				bloc.style.display = "block";
 				/* Le rapport est bien affiché : rendre l'onglet correspondant visible */
-				document.querySelector("releve-but")?.afficherOnglet?.("absences");
+				document.querySelector("releve-but, releve-dut")?.afficherOnglet?.("absences");
 
 				if(config.autoriser_justificatifs && config.liste_dep_ok_justificatifs.split(",").includes(dep)) {
 					bloc.querySelector(".depotJustif").href += "?nip=" + nip;

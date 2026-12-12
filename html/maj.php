@@ -55,21 +55,19 @@
 		<h2>12/12/2026 - 8.0.0</h2>
 		<ul>
 			<b>Relevés de notes</b>
-			<li>Refonte graphique complète des relevés BUT et DUT.</li>
-			<li>Mode onglets côté passerelle : le relevé est découpé en panneaux (Infos générales, Absences, etc.) ; sous Scodoc, le défilement classique est conservé.</li>
-			<li>Cartes de synthèse en tête du relevé, dont une carte « Absences non justifiées » qui met en avant le nombre d'absences non justifiées sur le total.</li>
+			<li>Refonte graphique complète des relevés.</li>
+			<li>Cartes de synthèse et mode onglets côté passerelle : le relevé est découpé en panneaux (Infos générales, Absences, etc.).</li>
 			<li>Affichage des badges du semestre fournis par ScoDoc : icône, nom et couleurs (texte / fond) définis par le département.</li>
 			<li>Histogrammes partout : pour chaque ressource / SAÉ du relevé, statistiques de la promotion d'après les moyennes officielles ScoDoc - moyenne de la promo, rang de l'étudiant, min, max et nombre d'étudiants. Les modules à moins de 6 étudiants restent sans statistiques (anonymat).</li>
-			<li>Nouveau service « histosSemestre » : répartition des moyennes de la promotion pour un semestre (UE, ressources / SAÉ), avec un cache d'une heure par semestre.</li>
 			<li>Optimisation du responsive des relevés.</li>
 
 			<br>
 			<b>Absences / Justificatifs</b>
 			<li>Compression automatique des images avant l'envoi d'un justificatif.</li>
 			<li>Affichage de la taille maximale d'envoi autorisée, calculée d'après php.ini.</li>
-			<li>Justificatifs désormais affichés aux étudiants, triés par date.</li>
+			<li>Justificatifs et absences désormais triés par date.</li>
 			<li>Amélioration de la vérification des dates à la saisie d'un justificatif.</li>
-			<li>Absences : indication, dans la liste, si l'absence a été justifiée ou non.</li>
+			<li>Saisie des absences : indication, si une absence précédente est justifiée ou non.</li>
 
 			<br>
 			<b>Annuaire</b>

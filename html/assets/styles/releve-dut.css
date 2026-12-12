@@ -1,3 +1,99 @@
+/* Bulletin DUT (style BUT), Seb. L. */
+/*******************/
+/* Styles généraux */
+/*******************/
+main{
+	/* Thème de la passerelle (global.css) : pas de fichier custom,
+	   les couleurs sont appliquées directement ici */
+	--couleurPrincipale: var(--primaire);
+    --couleurFondTitresUE: var(--primaire);
+    --couleurSecondaire: var(--secondaire);
+    --couleurSurlignage: var(--accent);
+    max-width: 1000px;
+    margin: auto;
+    display: none;
+}
+.ready .wait{display: none;}
+.ready main{display: block;}
+h2{
+    margin: 0;
+}
+section{
+    background: var(--fond-clair);
+    border-radius: 16px;
+    border: 1px solid var(--gris-estompe);
+    padding: 16px 32px;
+    margin: 8px 0;
+}
+section>div:nth-child(1){
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+}
+.CTA_Liste{
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    background: var(--accent);
+    color: var(--accent-contenu);
+    padding: 4px 8px;
+    border-radius: 4px;
+    box-shadow: 0 2px 2px rgba(0,0,0,0.26);
+    cursor: pointer;
+}
+.CTA_Liste>svg{
+    transition: 0.2s;
+}
+.CTA_Liste:hover{
+    outline: 2px solid var(--gris);
+}
+.listeOff svg{
+    transform: rotate(180deg);
+}
+/* Bouton « Montrer les évaluations sans note » */
+.btn_ShowEmpty{
+    margin: 12px 0 4px 0;
+    padding: 8px 16px;
+    border-radius: 8px;
+    border: 1px solid var(--gris-estompe);
+    background: var(--fond-clair);
+    color: var(--contenu);
+    cursor: pointer;
+    transition: 0.15s;
+}
+.btn_ShowEmpty:hover{
+    border-color: var(--accent);
+}
+.ShowEmpty .btn_ShowEmpty{
+    background: var(--secondaire);
+    color: var(--secondaire-contenu);
+    border-color: var(--secondaire);
+}
+.btn_ShowEmpty[hidden]{
+    display: none;
+}
+
+/************************/
+/* Bouton PDF (hors     */
+/* mode onglets)        */
+/************************/
+.pdfZone form{
+    margin: 8px 0;
+}
+.pdfZone button{
+    padding: 10px 16px;
+    border-radius: 8px;
+    border: 1px solid var(--gris-estompe);
+    background: var(--fond-clair);
+    color: var(--contenu);
+    cursor: pointer;
+    transition: 0.15s;
+}
+.pdfZone button:hover{
+    border-color: var(--accent);
+}
+
 /************/
 /* Etudiant */
 /************/
@@ -6,14 +102,12 @@
 	text-decoration: none;
 }
 .etudiant{
-	background: var(--secondaire);
     display: flex;
     align-items: center;
     gap: 16px;
-    color: var(--secondaire-contenu);
-	padding: 4px;
-	border-radius: 8px;
-	margin: 16px 10px 0 10px;
+    border-color: var(--couleurPrincipale);
+    background: var(--couleurPrincipale);
+    color: var(--contenu-inverse);
 }
 .etudiant>img {
     background: var(--couleurPrincipale);
@@ -23,9 +117,6 @@
     font-weight: bold;
     font-size: 130%;
 }
-img{
-	border-radius: 8px;;
-}
 
 /************************/
 /* Badges étudiant      */
@@ -34,7 +125,10 @@ img{
 	display: flex;
 	flex-wrap: wrap;
 	gap: 8px;
-	margin: 10px;
+	margin-top: 8px;
+}
+.badgesEtudiant:empty{
+	display: none;
 }
 .badge_chip{
 	display: inline-flex;
@@ -57,109 +151,453 @@ img{
 	white-space: nowrap;
 }
 
-/************************/
-/* Zone relevé de notes */
-/************************/
-.releve button, .button{
-	border-radius: 5px;
-	border: none;
-	margin: 10px;
-	padding: 10px;
-	display: table;
-	box-shadow: 0 0 4px #000;
-	background: var(--fond-clair);
-	color: var(--contenu);
-	text-decoration: none;
-	cursor: pointer;
-}
-.total{
-	font-size: 24px;
-	margin: 10px;
-	text-align: center;
-}
-.total>span{
-	font-size: 18px;
-	opacity: 0.6;
-}
-.ue, .module{
-	border-radius: 10px;
-	padding: 10px 20px;
-	margin: 10px;
-	box-shadow: var(--box-shadow);
-}
-.ue{
-	background: var(--primaire);
-	color: var(--primaire-contenu);
+/************/
+/* Semestre */
+/************/
+.flex{
 	display: flex;
-	justify-content: space-between;
-	gap: 10px;
-	cursor: pointer;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin-top: 8px;
 }
-.ue>div:nth-child(1){
-	max-width: 50%;
-	display: -webkit-box;
-	  -webkit-line-clamp: 3;
-	-webkit-box-orient: vertical;  
-	overflow: hidden;
+/* Bloc de droite (situation / PDF / mention) : une base fixe plutôt
+   que la largeur max du contenu, comme dans le relevé BUT */
+.flex>div:last-child{
+	flex: 1 1 300px;
+	min-width: 0;
 }
-.ue>div:nth-child(2){
+.infoSemestre{
+    display: flex;
+    flex-wrap: wrap;
+	align-items: flex-start;
+    gap: 4px;
+}
+.infoSemestre>div{
+    border: 1px solid var(--accent);
+    padding: 4px 8px;
+    border-radius: 4px;
+    display: grid;
+    grid-template-columns: auto auto;
+    column-gap: 4px;
+	flex: none;
+}
+.infoSemestre>div>div:nth-child(even){
+    text-align: right;
+}
+.rang{
 	font-weight: bold;
-	text-align: right;
 }
+.decision{
+	margin: 5px 0;
+	font-size: 18px;
+	text-decoration: underline var(--accent);
+}
+.enteteSemestre{
+    font-weight: bold;
+    font-size: 20px;
+    margin-bottom: 4px;
+}
+.flex em{
+    display: block;
+    margin-top: 8px;
+    opacity: 0.7;
+    font-size: 13px;
+}
+
+/*******************************/
+/* Cartes de synthèse          */
+/*******************************/
+.cartesSynthese:empty{
+	display: none;
+}
+section>div.cartesGrille{
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+	gap: 8px;
+	margin-top: 8px;
+}
+.cartesSynthese .carte{
+	border: 1px solid var(--gris-estompe);
+	border-left: 4px solid var(--gris-estompe);
+	border-radius: 8px;
+	padding: 8px 12px;
+	background: var(--fond);
+	min-width: 0;
+}
+.cartesSynthese .carte.carte-ok{
+	border-left-color: var(--releve-succes);
+}
+.cartesSynthese .carte.carte-ko{
+	border-left-color: var(--releve-danger);
+}
+.cartesSynthese .carte.carte-alerte{
+	border-left-color: var(--releve-alerte);
+}
+.carte_titre{
+	font-size: 12px;
+	text-transform: uppercase;
+	letter-spacing: .5px;
+	opacity: .7;
+}
+.carte_valeur{
+	font-size: 26px;
+	font-weight: bold;
+	line-height: 1.2;
+}
+.cartesSynthese .carte-ok .carte_valeur{
+	color: var(--releve-succes);
+}
+.cartesSynthese .carte-ko .carte_valeur{
+	color: var(--releve-danger);
+}
+.cartesSynthese .carte-alerte .carte_valeur{
+	color: var(--releve-alerte);
+}
+.carte_sur{
+	font-size: 14px;
+	font-weight: normal;
+	opacity: .6;
+}
+.carte_detail{
+	font-size: 12px;
+	opacity: .8;
+}
+
+/* Barre de positionnement de la moyenne dans la promotion */
+.barrePosition{
+	position: relative;
+	height: 6px;
+	border-radius: 3px;
+	background: var(--gris-estompe);
+	margin: 10px 2px 6px 2px;
+}
+.barrePosition .reperePromo{
+	position: absolute;
+	top: -3px;
+	width: 2px;
+	height: 12px;
+	background: var(--contenu);
+	opacity: .55;
+	border-radius: 1px;
+	transform: translateX(-50%);
+}
+.barrePosition .pointEtudiant{
+	position: absolute;
+	top: 50%;
+	width: 10px;
+	height: 10px;
+	border-radius: 50%;
+	transform: translate(-50%, -50%);
+	background: var(--releve-danger);
+	border: 2px solid var(--fond-clair);
+	box-shadow: 0 0 0 1px var(--gris-estompe);
+}
+.barrePosition .pointEtudiant.ok{
+	background: var(--releve-succes);
+}
+
+/***************************/
+/* Notes colorées           */
+/* (semestre uniquement :  */
+/*  les notes des matières  */
+/*  restent neutres)        */
+/***************************/
+.noteOk{
+	color: var(--releve-succes);
+	font-weight: bold;
+}
+.noteKo{
+	color: var(--releve-danger);
+	font-weight: bold;
+}
+
+/* Micro-barre : position d'une note de module dans la promotion */
+.microBarre{
+	position: relative;
+	display: inline-block;
+	width: 56px;
+	height: 6px;
+	border-radius: 3px;
+	background: var(--gris-estompe);
+	align-self: center;
+	flex: none;
+}
+.microBarre_repere{
+	position: absolute;
+	top: -3px;
+	width: 2px;
+	height: 12px;
+	background: var(--contenu);
+	opacity: .55;
+	border-radius: 1px;
+	transform: translateX(-50%);
+}
+.microBarre_point{
+	position: absolute;
+	top: 50%;
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	transform: translate(-50%, -50%);
+	background: var(--releve-danger);
+	border: 1px solid var(--fond-clair);
+}
+.microBarre_point.ok{
+	background: var(--releve-succes);
+}
+
+@media screen and (max-width: 700px) {
+	.microBarre{
+		display: none;
+	}
+}
+
+/***************************/
+/* UE / modules / évaluations */
+/***************************/
+.ue, .module{
+    background: var(--couleurSecondaire);
+    color: var(--contenu-inverse);
+    border-radius: 4px;
+    display: flex;
+	align-items: center;
+    gap: 16px;
+    margin: 4px 0 2px 0;
+    overflow-x: auto;
+	overflow-y: hidden;
+	cursor: pointer;
+	position: relative;
+}
+
+.ue{
+    padding: 0.5em 1em 0.5em 2em;
+	background: var(--couleurFondTitresUE);
+}
+
 .module{
-	background: var(--fond-clair);
-	margin-left: 30px;
+    padding: 1em 2em;
 }
-.module>div, .eval{
-	display: flex;
-	justify-content: space-between;
-	gap: 15px;
+
+.ue::before, .module::before{
+	content:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='26px' height='26px' fill='white'><path d='M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z' /></svg>");
+	width: 26px;
+	height: 26px;
+	position: absolute;
+	bottom: 0;
+	left: calc(50% - 13px);
+	transform: rotate(180deg);
+	transition: 0.2s;
 }
-.module>div>div:nth-child(2){
-	text-align: right;
+@media screen and (max-width: 1000px) {
+    /* Placer le chevron à gauche au lieu du milieu */
+    .ue::before, .module::before{
+        left: 2px;
+        bottom: calc(50% - 13px);
+    }
 }
-.module>div>div>span{
-	opacity: 0.6;
+h3{
+    margin: 0 auto 0 0;
+    position: sticky;
+    left: -32px;
+    z-index: 1;
+    font-size: 16px;
+    background: var(--couleurSecondaire);
+}
+.ue h3{
+    background: var(--couleurFondTitresUE);
 }
 .coef{
 	font-style: italic;
 	opacity: 0.6;
-	display: block;
-}
-.eval .coef{
-	display:inline-block;
-	width: 65px;
-	text-align: left;
-}
-.eval{
-	padding: 5px;
-	background: var(--releve-fond-titre-ue);
-	margin-top: 2px;
-	border-radius: 5px;
-}
-.eval:nth-child(odd){
-	background: var(--releve-principale);
-}
-.eval>div:nth-child(2){
-	flex-shrink:0;
+	font-weight: normal;
+	font-size: 0.85em;
+	white-space: nowrap;
 }
 
-.checked, [data-note=undefined], [data-note=NP]{
-	background: var(--fond);
-	
+.moyenne{
+    font-weight: bold;
+    text-align: right;
+    white-space: nowrap;
 }
-.checked:nth-child(odd), [data-note=undefined]:nth-child(odd), [data-note=NP]:nth-child(odd){
-	background: var(--fond);
+.ue_rang{
+    white-space: nowrap;
 }
-.hide{
+.module_stats{
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	white-space: nowrap;
+}
+
+/* Évaluations : sœurs de l'en-tête de module (dans .moduleWrap) */
+.eval{
+    position: relative;
+    display: flex;
+    padding: 4px 8px;
+    background: var(--fond);
+}
+.eval:nth-child(odd){
+    background: var(--fond-clair);
+}
+.eval>div:nth-child(1){
+	margin-right: auto;
+}
+.eval>div{
+	display: flex;
+	gap: 4px;
+	align-items: center;
+}
+.eval em{
+    opacity: 0.6;
+    font-style: normal;
+    white-space: nowrap;
+}
+.eval:hover{
+    background: var(--couleurSurlignage);
+    color: var(--contenu-inverse);
+}
+
+/* Réduction d'une UE : ses modules (frères .moduleWrap) sont masqués */
+.moduleWrap.hide{
 	display: none;
 }
-main:not(.ShowEmpty) [data-note=undefined], 
-main:not(.ShowEmpty) [data-note=NP], 
-main:not(.ShowEmpty) [data-note=EXC]{
-	display: none !important;
+/* Réduction d'un module : ses évaluations sont masquées */
+.moduleWrap.moduleOnOff>.eval{
+	display: none;
 }
-.ShowEmpty .button{
-	background: var(--secondaire);
-	color: var(--secondaire-contenu);
+/* Chevron orienté vers le bas quand le bloc est réduit */
+.ue.ferme::before,
+.moduleWrap.moduleOnOff>.module::before,
+.listeOff .ue::before,
+.listeOff .module::before{
+	transform: rotate(0);
+}
+/* Liste repliée (CTA "Liste") : toutes les évaluations masquées,
+   les en-têtes de modules restent visibles */
+.listeOff .eval{
+	display: none;
+}
+
+/* Évaluations sans note : masquées par défaut, montrées via le bouton */
+.eval.sansNote{
+	display: none;
+}
+main.ShowEmpty .eval.sansNote{
+	display: flex;
+}
+
+/* Bouton d'histogramme (moyenne du semestre) — passerelle uniquement :
+   rendu seulement si l'attribut "semestre-id" est présent */
+.btn_histogramme_niveau{
+	display: inline-flex;
+	align-items: center;
+	cursor: pointer;
+	opacity: .35;
+	background: none;
+	border: none;
+	padding: 4px;
+	border-radius: 4px;
+	color: inherit;
+	vertical-align: middle;
+}
+.module:hover>.btn_histogramme_niveau,
+.ue:hover>.btn_histogramme_niveau,
+.infoSemestre>div:hover .btn_histogramme_niveau,
+.btn_histogramme_niveau:focus-visible{
+	opacity: 1;
+	animation: pioupiou 1s infinite linear;
+	stroke-dasharray: 3;
+}
+@keyframes pioupiou{
+	100%{ stroke-dashoffset: -6;}
+}
+
+@media screen and (max-width: 700px) {
+	section{
+		padding: 16px;
+	}
+    .eval{
+        margin: 0;
+    }
+	/* Écran étroit : l'en-tête du module (titre + stats) ne tient plus sur
+	   une ligne sans défilement horizontal : le titre reste sur la première
+	   ligne, le bloc de stats passe pleine largeur en dessous */
+	.module{
+		flex-wrap: wrap;
+	}
+	.module>div.module_stats{
+		flex: 0 0 100%;
+	}
+	.ue{
+		flex-wrap: wrap;
+	}
+	.ue>div{
+		flex: 0 0 100%;
+	}
+}
+
+/***************************/
+/* Onglets (mode passerelle) */
+/* Classes sous .enOnglets : sans effet sous Scodoc */
+/***************************/
+.onglets{
+	display: none;
+}
+.enOnglets .onglets{
+	display: flex;
+	flex-wrap: wrap;	/* retour à la ligne si les onglets ne rentrent pas */
+	gap: 4px;
+	position: sticky;
+	top: var(--topOnglets, 0px);
+	z-index: 10;
+	background: var(--fond);
+	padding: 8px 2px;
+	overflow-x: auto;	/* filet de sécurité : écran plus étroit qu'un onglet */
+	scrollbar-width: none;
+}
+.enOnglets .onglets::-webkit-scrollbar{
+	display: none;
+}
+.enOnglets .onglets>button{
+	border: 1px solid var(--gris-estompe);
+	background: var(--fond-clair);
+	color: var(--contenu);
+	font-size: 15px;
+	padding: 8px 16px;
+	border-radius: 999px;
+	cursor: pointer;
+	white-space: nowrap;
+	transition: 0.15s;
+}
+.enOnglets .onglets>button:hover{
+	border-color: var(--primaire);
+	color: var(--primaire);
+}
+.enOnglets .onglets>button[aria-selected=true]{
+	background: var(--primaire);
+	border-color: var(--primaire);
+	color: var(--primaire-contenu);
+}
+.enOnglets .onglets>button:focus-visible{
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
+}
+
+/* Panneaux : un seul visible à la fois (:not évite d'écraser les display spécifiques) */
+.enOnglets section[data-panneau]:not(.panneauActif){
+	display: none;
+}
+
+/* Impression : le relevé complet se déploie sur papier/PDF */
+@media print {
+	.btn_histogramme_niveau,
+	.btn_ShowEmpty{
+		display: none !important;
+	}
+	.enOnglets .onglets{
+		display: none !important;
+	}
+	.enOnglets section[data-panneau]:not(.panneauActif){
+		display: block !important;
+	}
 }
