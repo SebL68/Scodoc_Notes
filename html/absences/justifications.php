@@ -413,7 +413,51 @@
             }, 6000);
         }
 
-		function sendJustif(event) {
+		/*********************************************/
+		/* Réduction de la taille d'une image avant l'envoi
+		Redimensionnement proportionnel + réencodage JPEG.
+		Les PDF et les images déjà légères sont transmis tels quels. */
+		async function optimiserImage(file) {
+			if(!file.type.startsWith("image/")) {
+				return file;
+			}
+
+			const MAX_COTE = 1920;		// Plus grande dimension de l'image envoyée
+			const QUALITE = 0.85;		// Qualité du réencodage JPEG
+
+			try {
+				const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+
+				/* Reduction proportionnelle si l'image dépasse la taille maximale */
+				let largeur = bitmap.width;
+				let hauteur = bitmap.height;
+				const ratio = Math.min(1, MAX_COTE / Math.max(largeur, hauteur));
+				largeur = Math.round(largeur * ratio);
+				hauteur = Math.round(hauteur * ratio);
+
+				const canvas = document.createElement("canvas");
+				canvas.width = largeur;
+				canvas.height = hauteur;
+				const ctx = canvas.getContext("2d");
+				ctx.fillStyle = "#FFF";		// Les zones transparentes deviennent blanches
+				ctx.fillRect(0, 0, largeur, hauteur);
+				ctx.drawImage(bitmap, 0, 0, largeur, hauteur);
+				bitmap.close?.();
+
+				const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", QUALITE));
+
+				/* On ne garde la version compressée que si elle est plus légère */
+				if(blob && blob.size < file.size) {
+					return new File([blob], file.name.replace(/\.[^/.]+$/, "") + ".jpg", { type: "image/jpeg" });
+				}
+				return file;
+			} catch(e) {
+				/* En cas d'échec (format non supporté...), on envoie le fichier d'origine */
+				return file;
+			}
+		}
+
+		async function sendJustif(event) {
 			event.preventDefault();
 
 			let date_debut = new Date(document.querySelector("[name=date_debut]").value);
@@ -425,12 +469,26 @@
 			}
 
 			const form = new FormData(this);
-			if(Array.from(form)[2][1].size > 8000000) {
-				message("Fichier trop grand");
+			if(!form.get("file")) {
+				message("Ajoutez un fichier.");
 				return;
 			}
+
 			document.querySelector(".wait").style.display = "flex";
 			document.querySelector("input[type=submit]").disabled = true;
+			document.querySelector("input[type=submit]").value = "Optimisation de l'image...";
+
+			/* Réduction de la taille de l'image avant l'envoi */
+			form.set("file", await optimiserImage(form.get("file")));
+
+			if(form.get("file").size > 8000000) {
+				message("Fichier trop grand");
+				document.querySelector(".wait").style.display = "none";
+				document.querySelector("input[type=submit]").disabled = false;
+				document.querySelector("input[type=submit]").value = "Envoyer";
+				return;
+			}
+
 			document.querySelector("input[type=submit]").value = "Envoi en cours...";
 
 			fetch("../services/data.php?q=sendJustif", {
