@@ -589,13 +589,14 @@ section>div.cartesGrille{
 }
 .enOnglets .onglets{
 	display: flex;
+	flex-wrap: wrap;	/* retour à la ligne si les onglets ne rentrent pas */
 	gap: 4px;
 	position: sticky;
 	top: var(--topOnglets, 0px);
 	z-index: 10;
 	background: var(--fond);
 	padding: 8px 2px;
-	overflow-x: auto;
+	overflow-x: auto;	/* filet de sécurité : écran plus étroit qu'un onglet */
 	scrollbar-width: none;
 }
 .enOnglets .onglets::-webkit-scrollbar{
@@ -631,10 +632,12 @@ section>div.cartesGrille{
 	display: none;
 }
 
-/* Cible de défilement : sous le header ET la barre d'onglets collante */
+/* Cible de défilement : sous le header ET la barre d'onglets collante
+   (hauteur de cette barre mesurée en JS : elle peut passer sur
+   plusieurs lignes sur écran étroit) */
 .enOnglets .evaluations>div,
 .enOnglets .sae>div{
-	scroll-margin-top: calc(var(--topOnglets, 0px) + 76px);
+	scroll-margin-top: calc(var(--topOnglets, 0px) + var(--hauteurOnglets, 76px));
 }
 
 /* Impression : le relevé complet se déploie sur papier/PDF */

@@ -295,7 +295,7 @@ class releveBUT extends HTMLElement {
 	box-sizing: border-box;
 	width: 100%;
 	max-width: 640px;
-	min-width: 460px;
+	min-width: min(460px, 100%);	/* ne force pas de défilement sur mobile */
 	margin: auto;
 	background: var(--fond-clair);
 	color: var(--contenu);
@@ -397,7 +397,21 @@ class releveBUT extends HTMLElement {
 }
 @keyframes histoCroissance{
 	from{ transform: scaleY(0); }
-}`;
+}
+/* Écran étroit : resserre espacements et polices pour que les 21
+   colonnes restent lisibles sans défilement horizontal */
+@media screen and (max-width: 560px){
+	.histo_carte{
+		padding: 16px 10px 20px;
+	}
+	.histo_graph{
+		gap: 2px;
+	}
+	.histo_value, .histo_index{
+		font-size: 9px;
+	}
+}
+`;
 		document.head.appendChild(style);
 	}
 
@@ -583,6 +597,20 @@ class releveBUT extends HTMLElement {
 		let header = document.querySelector("header");
 		if (header) {
 			this.style.setProperty("--topOnglets", header.offsetHeight + "px");
+		}
+		/* Hauteur de la barre collante mesurée en direct : sur écran étroit
+		   elle peut passer sur plusieurs lignes, et sert de décalage aux
+		   cibles de défilement (scroll-margin-top, voir CSS) */
+		let barre = this.shadow.querySelector(".onglets");
+		let mesurerBarre = () => this.style.setProperty("--hauteurOnglets", (barre.offsetHeight + 24) + "px");
+		mesurerBarre();
+		/* La hauteur change quand les onglets passent sur plusieurs lignes
+		   (rotation d'écran, zoom) : re-mesurer à chaque redimensionnement */
+		if(window.ResizeObserver) {
+			new ResizeObserver(mesurerBarre).observe(barre);
+		}
+		else {
+			window.addEventListener("resize", mesurerBarre);
 		}
 
 		let boutons = [...this.shadow.querySelectorAll(".onglets>button")];

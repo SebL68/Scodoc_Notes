@@ -38,6 +38,35 @@ main{
 .module_stats .info{
 	display: block;
 }
+/* Écran étroit : l'en-tête du module (titre + bouton + stats) ne tient
+   plus sur une ligne sans défilement horizontal : le titre et le bouton
+   restent sur la première ligne, le bloc de stats passe pleine largeur
+   en dessous */
+@media screen and (max-width: 700px) {
+	.module{
+		flex-wrap: wrap;
+	}
+	.module>button{
+		order: 1;
+		margin-left: auto;
+	}
+	.module>div.module_stats{
+		order: 2;
+		flex: 0 0 100%;
+	}
+	/* Même traitement pour l'en-tête des UE dans la Synthèse */
+	.synthese .ue{
+		flex-wrap: wrap;
+	}
+	.synthese .ue>button{
+		order: 1;
+		margin-left: auto;
+	}
+	.synthese .ue>div{
+		order: 2;
+		flex: 0 0 100%;
+	}
+}
 .ue a{
 	display: none;
 }
