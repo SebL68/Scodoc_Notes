@@ -253,8 +253,12 @@ h1 {
 		transition: 0.2s;
 	}
 
+	/* Menu burger ouvert : le header doit rester au-dessus de tout le
+	   contenu de la page (barre d'onglets collante z-10, messages z-101,
+	   auth z-100) — sous seulement la fenêtre modale des histogrammes
+	   (z-1000) qui est une boîte de dialogue */
 	.ouvert {
-		z-index: 10;
+		z-index: 900;
 	}
 
 	.ouvert h1 {
