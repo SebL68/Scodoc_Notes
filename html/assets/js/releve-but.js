@@ -450,7 +450,7 @@ class releveBUT extends HTMLElement {
 			e.addEventListener("click", this.clicHistogrammeNiveau)
 		})
 		/* Carte moyenne : ouvre l'histogramme de la moyenne générale */
-		this.shadow.querySelectorAll(".carte_cliquable").forEach(e => {
+		this.shadow.querySelectorAll(".carte_cliquable[data-histo-niveau]").forEach(e => {
 			e.addEventListener("click", this.clicHistogrammeNiveau)
 			e.addEventListener("keydown", ev => {
 				if(ev.key === "Enter" || ev.key === " ") {
@@ -459,6 +459,21 @@ class releveBUT extends HTMLElement {
 				}
 			})
 		})
+		/* Carte absences : ouvre l'onglet "Absences" (rapport d'absences).
+		   Liaison posée même quand l'onglet est encore masqué — l'activation
+		   échoue alors silencieusement ; le rendu cliquable est géré par
+		   _marquerCarteAbsences(). */
+		let carteAbsences = this.shadow.querySelector(".cartesSynthese .absencesRecap");
+		if (carteAbsences) {
+			let ouvrirAbsences = () => this._activerOnglet?.("absences", true);
+			carteAbsences.addEventListener("click", ouvrirAbsences)
+			carteAbsences.addEventListener("keydown", ev => {
+				if(ev.key === "Enter" || ev.key === " ") {
+					ev.preventDefault();
+					ouvrirAbsences();
+				}
+			})
+		}
 
 		this.shadow.children[0].classList.add("ready");
 	}
@@ -685,6 +700,7 @@ class releveBUT extends HTMLElement {
 			return;
 		}
 		bouton.hidden = false;
+		if (nom == "absences") { this._marquerCarteAbsences(); }	/* la carte absences devient le raccourci de l'onglet */
 		/* Si cet onglet était celui demandé (hash d'origine ou mémorisation), l'activer maintenant */
 		if (this._ongletDemande == nom || localStorage.getItem("ongletReleve") == nom) {
 			this._activerOnglet?.(nom);
@@ -962,6 +978,28 @@ class releveBUT extends HTMLElement {
 		this.shadow.querySelector(".cartesSynthese").innerHTML = cartes
 			? `<div class=cartesGrille>${cartes}</div>`
 			: "";
+		this._marquerCarteAbsences();
+	}
+
+	/* La carte absences devient le raccourci de l'onglet "Absences" —
+	   uniquement si le rapport d'absences est réellement affiché
+	   (l'onglet correspondant est rendu visible par la passerelle
+	   via afficherOnglet(), après le rendu des cartes) */
+	_marquerCarteAbsences() {
+		let carte = this.shadow.querySelector(".cartesSynthese .absencesRecap");
+		if (!carte) { return; }
+		let bouton = this.shadow.querySelector(".onglets>button[data-onglet='absences']");
+		let actif = !!(this.hasAttribute("tabs") && bouton && !bouton.hidden);
+		carte.classList.toggle("carte_cliquable", actif);
+		if (actif) {
+			carte.setAttribute("role", "button");
+			carte.tabIndex = 0;
+			carte.setAttribute("aria-label", "Ouvrir l'onglet « Absences » — rapport d'absences");
+		} else {
+			carte.removeAttribute("role");
+			carte.removeAttribute("tabindex");
+			carte.removeAttribute("aria-label");
+		}
 	}
 
 	/*******************************/
