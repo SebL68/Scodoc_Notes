@@ -52,7 +52,7 @@
 	</style>
 </head>
 <body>
-	<h1>Diagnostique de la passerelle - page 2</h1>
+	<h1>Diagnostic de la passerelle - page 2</h1>
 	<h2>CAS</h2>
 	<?php
 		$path = realpath($_SERVER['DOCUMENT_ROOT'] . '/..');
@@ -68,6 +68,8 @@
 		require_once $path . '/lib/CAS/CAS.php';
 		require_once $path . '/config/cas_config.php';
 
+		$hostUrl = rawurlencode('https://' . $_SERVER['HTTP_HOST'] . '/');
+
 		// Initialize phpCAS
 		$client_service_name = "https://$_SERVER[HTTP_HOST]";
 		phpCAS::client(CAS_VERSION_2_0, $cas_host, $cas_port, $cas_context, $client_service_name);
@@ -79,7 +81,7 @@
 
 		if(phpCAS::isAuthenticated()){
 			// Utilisateur authentifié
-			echo '<b>'.phpCAS::getUser().'</b>';
+			echo '<b>'.htmlspecialchars(phpCAS::getUser(), ENT_QUOTES).'</b>';
 
 		}else{
 			echo "<b>*** Vous n'êtes pas authentifié ***</b> => <a href=/services/doAuth.php?href=https://".$_SERVER['HTTP_HOST'].">Authentification</a><br><br>";
@@ -115,9 +117,9 @@
 	
 		$url_exploded = explode('/', $Config->scodoc_url);
 		if (end($url_exploded) == 'ScoDoc') {
-			echo '<div><span>✔️</span> L\'URL vers Scodoc se fini bien par /ScoDoc.</div>';
+			echo '<div><span>✔️</span> L\'URL vers Scodoc se termine bien par /ScoDoc.</div>';
 		} else {
-			echo '<div class=wrong><span>❌</span>  L\'URL vers Scodoc doit se finir par /ScoDoc - attention aux majuscules.</div>';
+			echo '<div class=wrong><span>❌</span>  L\'URL vers Scodoc doit se terminer par /ScoDoc - attention aux majuscules.</div>';
 			die();
 		}
 		
@@ -130,6 +132,7 @@
 		curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
 		curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
 		$output = curl_exec($ch);
+		$curlError = curl_error($ch);
 		$httpcode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
 	
 		curl_close($ch);
@@ -137,11 +140,11 @@
 		if ($httpcode == 200) {
 			echo '<div><span>✔️</span> La communication entre le serveur passerelle et le serveur Scodoc est fonctionnelle.</div>';
 		} else {
-			echo '<div class=wrong><span>❌</span> La communication entre le serveur passerelle et le serveur Scodoc n\'est pas fonctionnelle, le code retourné est <b>' . $httpcode . '</b><br></div>';
+			echo '<div class=wrong><span>❌</span> La communication entre le serveur passerelle et le serveur Scodoc n\'est pas fonctionnelle, le code retourné est <b>' . $httpcode . '</b>' . ($curlError !== '' ? ' - erreur : <b>' . htmlspecialchars($curlError, ENT_QUOTES) . '</b>' : '') . '<br></div>';
 			die();
 		}
 		
-		echo '<div><span>💭</span> L\'authentification a Scodoc nécessite un compte compte utilisateur avec la permission ScoView lié au rôle LecteurAPI. Vérifiez que ce compte soit bien créé dans Scodoc, sinon : <a href=https://scodoc.org/ScoDoc9API/#configuration-de-scodoc-pour-utiliser-lapi>lien vers la doc Scodoc</a>.</div>';
+		echo '<div><span>💭</span> L\'authentification a Scodoc nécessite un compte compte utilisateur avec la permission ScoView lié au rôle LecteurAPI. Vérifiez que ce compte soit bien créé dans Scodoc, sinon : <a href="https://scodoc.org/ScoDoc9API/#configuration-de-scodoc-pour-utiliser-lapi">lien vers la doc Scodoc</a>.</div>';
 		if($Config->scodoc_login != 'LOGIN_SCODOC' && $Config->scodoc_psw != 'MDP_SCODOC') {
 			echo '<div><span>✔️</span> Vous avez configuré un login et mot de passe pour vous authentifier à Scodoc.</div>';
 		} else {
@@ -153,7 +156,7 @@
 		require_once "$path/includes/".$Config->service_data_class;		// Class service_data - typiquement Scodoc
 		try{
 			$Scodoc = new Scodoc();
-		} catch(Exception $e) {
+		} catch(Throwable $e) {
 			echo '<div class=wrong><span>❌</span> Il semblerait que l\'authentification auprès de Scodoc ait échoué. Vérifiez que le compte que vous avez créé a bien un accès "Scre" à l\'ensemble des départements.</div>';
 			die();
 		}
@@ -163,19 +166,11 @@
 		/* Récupération de données Scodoc */
 		echo '<div><span>💭</span> Essai de récupération de données scodoc, vous devriez voir apparaître la liste des départements:</div>';
 
-		echo '<div><b><pre>' . json_encode($Scodoc->getDepartmentsList(), JSON_PRETTY_PRINT) . '<pre></b></div>';
+		echo '<div><b><pre>' . htmlspecialchars(json_encode($Scodoc->getDepartmentsList(), JSON_PRETTY_PRINT), ENT_QUOTES) . '</pre></b></div>';
 
 		/*******************/
 		echo '<div><span>💭</span> Une option Scodoc permet de choisir de diffuser ou non les relevés pour chaque département.</div>';
 
-	?>
-
-	<h2>En option : LDAP</h2>
-	<?php
-	/********************/
-	/* Lien avec Scodoc */
-	/********************/
-		echo "<div>Tests en cours de rédactions ...</div>";
 	?>
 </body>
 </html>

@@ -52,18 +52,19 @@
 	</style>
 </head>
 <body>
-	<h1>Diagnostique de la passerelle</h1>
+	<h1>Diagnostic de la passerelle</h1>
 	<h2>Configuration du serveur</h2>
 	<?php
 		$path = realpath($_SERVER['DOCUMENT_ROOT'] . '/..');
-		
+	
 	/******************/
 	/* Version de PHP */
 	/******************/
-		if (version_compare(PHP_VERSION, '7.3.0') >= 0) {
-			echo '<div><span>✔️</span> La version de PHP est compatible avec la passerelle.</div>';
+		$PHP_MIN = '8.2.0';
+		if (version_compare(PHP_VERSION, $PHP_MIN, '>=')) {
+			echo '<div><span>✔️</span> La version de PHP (' . PHP_VERSION . ') est compatible avec la passerelle (minimum requis : ' . $PHP_MIN . ').</div>';
 		} else {
-			echo '<div><span>❌</span> Veuillez mettre à jour votre version de PHP, le minimum requis est 7.3.0</div>';
+			echo '<div class=wrong><span>❌</span> Veuillez mettre à jour votre version de PHP (' . PHP_VERSION . ' installée), le minimum requis est ' . $PHP_MIN . '</div>';
 		}
 
 	/******************/
@@ -84,15 +85,20 @@
 		} else {
 			echo '<div class=wrong><span>❌</span> Veuillez installer l\'extension DOM php-xml.</div>';
 		}
+		if(extension_loaded('mbstring')){
+			echo '<div><span>✔️</span> L\'extension mbstring est bien chargée.</div>';
+		} else {
+			echo '<div class=wrong><span>❌</span> Veuillez installer l\'extension mbstring php-mbstring.</div>';
+		}
 		if(extension_loaded('ldap')){
 			echo '<div><span>✔️</span> L\'extension LDAP est bien chargée.</div>';
 		} else {
-			echo '<div class=wrong><span>❌</span> [OPTIONNEL] L\'extension LDAP n\'est pas installée.<br>Cette extension est nécessaire si vous avez besoin des fonctionnalitées liées au LDAP.<br>Le LDAP peut s\'avérer nécessaire si le CAS renvoie autre chose que le numéro d\'étudiant et pour automatiser la distinction entre les étudiants et les enseignants.</div>';
+			echo '<div class=wrong><span>❌</span> [OPTIONNEL] L\'extension LDAP n\'est pas installée.<br>Cette extension est nécessaire si vous avez besoin des fonctionnalités liées au LDAP.<br>Le LDAP peut s\'avérer nécessaire si le CAS renvoie autre chose que le numéro d\'étudiant et pour automatiser la distinction entre les étudiants et les enseignants.</div>';
 		}
 		if($_SERVER['HTTPS']){
-			echo '<div><span>✔️</span> Votre serveur à bien le SSL / TLS de configuré.</div>';
+			echo '<div><span>✔️</span> Votre serveur est bien configuré avec SSL / TLS.</div>';
 		} else {
-			echo '<div class=wrong><span>❌</span> Votre serveur n\'a pas le SSL / TLS de configurer, dans certains cas, ça peut poser des problèmes, comme par exemple pour l\'utilisation du CAS.</div>';
+			echo '<div class=wrong><span>❌</span> Votre serveur n\'a pas de SSL / TLS configuré, dans certains cas, ça peut poser des problèmes, comme par exemple pour l\'utilisation du CAS.</div>';
 		}
 
 	/**************************/
@@ -113,17 +119,21 @@
 	/********************/
 	/* CAS */
 	/********************/
+		$cas_host = '';
 		if(file_exists("$path/config/cas_config.php")){
 			include_once "$path/config/cas_config.php";
 
-			echo "<div><span>💭</span> Vérifiez que c'est bien le CAS de votre université <a href=https://$cas_host>$cas_host</a></div>";
-			echo "<div class=spaceUnder><span></span> ==> Si ce n'est pas le cas, changez la configuration de cas_config.php</div>";
+			$hostUrl = rawurlencode('https://' . $_SERVER['HTTP_HOST'] . '/');
+
+			echo '<div><span>💭</span> Vérifiez que c\'est bien le CAS de votre université <a href="https://' . htmlspecialchars($cas_host, ENT_QUOTES) . '">' . htmlspecialchars($cas_host, ENT_QUOTES) . '</a></div>';
+			echo '<div class=spaceUnder><span></span> ==> Si ce n\'est pas le cas, changez la configuration de cas_config.php</div>';
 			
-			echo "<div><span>💭</span> Vérifiez que votre serveur à bien l'autorisation de se connecter au CAS : <a href=/services/doAuth.php?href=https://".$_SERVER['HTTP_HOST']."/>Authentifiation</a></div>";
-			echo "<div class=spaceUnder><span></span> ==> Si ce n'est pas le cas, demandez l'autorisation à votre service informatique.</div>";
-			echo "<a href=diagnostic2.php?-no-sw>La suite sur la deuxième page.</a>";
+			echo '<div><span>💭</span> Vérifiez que votre serveur a bien l\'autorisation de se connecter au CAS : <a href="doAuth.php?href=' . $hostUrl . '">Authentification</a></div>';
+			echo '<div class=spaceUnder><span></span> ==> Si ce n\'est pas le cas, demandez l\'autorisation à votre service informatique.</div>';
+			echo '<a href="diagnostic2.php?-no-sw">La suite sur la deuxième page.</a>';
 		} else {
-			echo "Le CAS ne peut pas être utilisé sans une bonne configuration de la racine.";
+			echo '<div class=wrong><span>❌</span> Le fichier config/cas_config.php est manquant : le CAS ne peut pas être utilisé sans configuration.</div>';
+			echo '<a href="diagnostic2.php?-no-sw">La suite sur la deuxième page.</a>';
 		}
 	?>
 </body>
