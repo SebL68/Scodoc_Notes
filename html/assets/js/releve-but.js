@@ -164,8 +164,14 @@ class releveBUT extends HTMLElement {
 		return this._promesseHistos;
 	}
 
-	/* Moyenne personnelle de l'étudiant, recalculée depuis le relevé
-	   (coef. officiels) pour situer sa moyenne dans l'histogramme :
+	/* Moyenne personnelle de l'étudiant pour situer sa moyenne dans
+	   l'histogramme. Les moyennes officielles du relevé (Scodoc) sont
+	   prioritaires : les répartitions de la promotion sont construites
+	   avec ces mêmes valeurs, le repère personnel reste donc cohérent
+	   avec la carte « Moyenne du semestre » et avec les barres.
+	   Repli sur un recalcul depuis les évaluations (coef. officiels ;
+	   absences « ABS » comptées 0 comme Scodoc, « ~ » et « EXC »
+	   exclues) quand la moyenne officielle manque :
 	   ressource = pondérée (coef. des évaluations) ;
 	   UE = pondérée (coef. des modules) + bonus - malus ;
 	   semestre = moyenne simple des moyennes d'UE. */
@@ -173,14 +179,26 @@ class releveBUT extends HTMLElement {
 		let data = this._donneesReleve;
 		if(!data) { return null; }
 
+		/* Semestre : la moyenne générale officielle (pondérée par les
+		   ECTS) est celle affichée sur la carte, utilisée telle quelle */
+		if(niveau == "semestre") {
+			let officielle = this._noteOfficielle(data.semestre?.notes);
+			if(officielle !== null) { return officielle; }
+		}
+
 		let moyenneRessource = {};
 		Object.entries({...(data.ressources || {}), ...(data.saes || {})}).forEach(([codeModule, mod]) => {
+			let officielle = this._noteOfficielle(mod.moyenne);
+			if(officielle !== null) { moyenneRessource[codeModule] = officielle; return; }
 			let coefs = {};
 			let notes = {};
 			(mod.evaluations || []).forEach(ev=>{
 				coefs[ev.id] = parseFloat(ev.coef) || 0;
-				if(ev.note && isFinite(parseFloat(ev.note.value))) {
-					notes[ev.id] = parseFloat(ev.note.value);
+				let valeur = ev.note ? parseFloat(ev.note.value) : NaN;
+				if(isFinite(valeur)) {
+					notes[ev.id] = valeur;
+				} else if(ev.note && ev.note.value == "ABS") {
+					notes[ev.id] = 0;
 				}
 			});
 			let m = this._moyennePonderee(notes, coefs);
@@ -193,6 +211,8 @@ class releveBUT extends HTMLElement {
 
 		let moyenneUE = {};
 		Object.entries({...(data.ues || {}), ...(data.ues_capitalisees || {})}).forEach(([nomUE, dataUE]) => {
+			let officielle = this._noteOfficielle(dataUE.moyenne);
+			if(officielle !== null) { moyenneUE[nomUE] = officielle; return; }
 			let coefs = {};
 			Object.entries({...(dataUE.ressources || {}), ...(dataUE.saes || {})}).forEach(([codeModule, mod]) => {
 				coefs[codeModule] = parseFloat(mod.coef) || 0;
@@ -224,6 +244,15 @@ class releveBUT extends HTMLElement {
 			}
 		});
 		return denominateur > 0 ? numerateur / denominateur : null;
+	}
+
+	/* Moyenne personnelle officielle d'un niveau du relevé : « moyenne »
+	   est un objet {value,…} (Scodoc) ou une note brute ; « ~ » (pas de
+	   note) et toute valeur non numérique donnent null */
+	_noteOfficielle(moyenne) {
+		let valeur = (moyenne !== null && typeof moyenne === "object") ? moyenne.value : moyenne;
+		let note = parseFloat(valeur);
+		return isFinite(note) ? note : null;
 	}
 
 	/* Construction du contenu de la carte d'histogramme (niveaux UE / ressource / semestre) */
