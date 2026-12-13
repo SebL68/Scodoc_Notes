@@ -506,7 +506,8 @@ section>div.cartesGrille{
 .cartesSynthese .carte-alerte .carte_valeur{
 	color: var(--releve-alerte);
 }
-.carte_sur{
+.carte_sur,
+.carte_unite{
 	font-size: 14px;
 	font-weight: normal;
 	opacity: .6;

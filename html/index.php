@@ -686,12 +686,20 @@
 							journee: " journée(s)",
 							compte: ""
 						}
+						/* Métrique fixée par Scodoc (préférence assi_metrique) :
+						   le relevé en renvoie le libellé, on en déduit la clé à
+						   lire dans les totaux (l'API en renvoie toutes). */
+						let metrique = {
+							"Heure(s)": "heure",
+							"Journée(s)": "journee",
+							"1/2 Jour.": "demi"
+						}[data.relevé?.semestre?.absences?.metrique] ?? "compte";
 
-						let totAbsent = data.totauxAbsences.absent.non_justifie[config.metrique_absences];
-						let totJustifie = data.totauxAbsences.absent.justifie[config.metrique_absences];
+						let totAbsent = data.totauxAbsences.absent.non_justifie[metrique];
+						let totJustifie = data.totauxAbsences.absent.justifie[metrique];
 
-						var txtJustifie = totJustifie + txtType[config.metrique_absences];
-						var txtAbsent = totAbsent + txtType[config.metrique_absences];
+						var txtJustifie = totJustifie + txtType[metrique];
+						var txtAbsent = totAbsent + txtType[metrique];
 					} else {	// Totaux calculés
 						var txtJustifie = floatToHour(totaux.justifie);
 						var txtAbsent = floatToHour(totaux.absent);

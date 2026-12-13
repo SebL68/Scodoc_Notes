@@ -403,17 +403,6 @@
 						<p><a target=_blank href=../services/messages.php#absencesMultiJours>Plus d'informations</a></p>
 					</label>
 					<label>
-						<b>Métrique des absences</b><br>
-						<select name="metrique_absences">
-							<option value="passerelle">La passerelle calcule le nombre d'heures</option>
-							<option value="heure">Récupération des heures dans Scodoc</option>
-							<option value="demi">Récupération des demi-journées dans Scodoc</option>
-							<option value="journee">Récupération des journées dans Scodoc</option>
-							<option value="compte">Récupération du nombre d'absences constatées dans Scodoc</option>
-						</select>
-						<p>Permet de choisir le type de métrique pour l'affichage des totaux absences aux étudiants.</p>
-					</label>
-					<label>
 						<input type="checkbox" name="autoriser_justificatifs">
 						<b>Dépôt de justificatifs</b>
 						<p>Choisir si les étudiants peuvent déposer des justificatifs d'absences qui seront importés dans Scodoc.</p>

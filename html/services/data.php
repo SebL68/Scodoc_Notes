@@ -245,9 +245,7 @@
 						$nip
 					) ?? []
 				];
-				if($Config->metrique_absences != 'passerelle') {
-					$output['totauxAbsences'] = $Scodoc->getTotalsAbsences($_GET['semestre'], $nip);
-				}
+				$output['totauxAbsences'] = $Scodoc->getTotalsAbsences($_GET['semestre'], $nip);
 				break;
 
 			case 'listeNotes':
@@ -313,9 +311,7 @@
 							$nip
 						) ?? []
 					];
-					if($Config->metrique_absences != 'passerelle') {
-						$output['totauxAbsences'] = $Scodoc->getTotalsAbsences(end($semestres)['formsemestre_id'], $nip);
-					}
+					$output['totauxAbsences'] = $Scodoc->getTotalsAbsences(end($semestres)['formsemestre_id'], $nip);
 				}else if($user->getStatut() >= PERSONNEL){
 					$output = [
 						'config' => ($Config->getConfig)(),

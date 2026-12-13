@@ -836,14 +836,15 @@ class Scodoc{
 	Récupère les totaux d'absences d'un étudiant
 	*******************************/
 	public function getTotalsAbsences($sem, $nip){
-		global $Config;
-		return json_decode( 
+		return json_decode(
 			$this->Ask_Scodoc(
-				"assiduites/nip/$nip/count/query", 
+				"assiduites/nip/$nip/count/query",
 				[
+					/* split : l'API renvoie toutes les métriques ;
+					   celle affichée est choisie côté client d'après
+					   la métrique de Scodoc (métrique du relevé). */
 					'split' => true,
-					'formsemestre_id' => $sem,
-					'metric' => $Config->metrique_absences
+					'formsemestre_id' => $sem
 				]
 			) 
 		);

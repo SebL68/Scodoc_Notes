@@ -942,13 +942,17 @@ class releveBUT extends HTMLElement {
 		}
 
 		/* Carte : absences — le nombre non justifié mis en avant,
-		   le total rappelé en petit */
+		   le total rappelé en petit et l'unité de comptage (metrique)
+		   renvoyée par ScoDoc, en petit caractère à la suite du nombre */
 		let absences = data.semestre.absences;
 		if (absences) {
+			let unite = absences.metrique
+				? ` <span class=carte_unite>${absences.metrique.toLowerCase()}</span>`
+				: "";
 			cartes += `
 				<div class="carte absencesRecap">
 					<div class=carte_titre>Absences non justifiées</div>
-					<div class=carte_valeur>${absences.injustifie ?? 0}</div>
+					<div class=carte_valeur>${absences.injustifie ?? 0}${unite}</div>
 					<div class=carte_detail>sur un total de ${absences.total ?? "-"}</div>
 				</div>`;
 		}
