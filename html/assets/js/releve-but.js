@@ -449,6 +449,16 @@ class releveBUT extends HTMLElement {
 		this.shadow.querySelectorAll(".btn_histogramme_niveau").forEach(e => {
 			e.addEventListener("click", this.clicHistogrammeNiveau)
 		})
+		/* Carte moyenne : ouvre l'histogramme de la moyenne générale */
+		this.shadow.querySelectorAll(".carte_cliquable").forEach(e => {
+			e.addEventListener("click", this.clicHistogrammeNiveau)
+			e.addEventListener("keydown", ev => {
+				if(ev.key === "Enter" || ev.key === " ") {
+					ev.preventDefault();
+					this.clicHistogrammeNiveau.call(e, ev);
+				}
+			})
+		})
 
 		this.shadow.children[0].classList.add("ready");
 	}
@@ -764,7 +774,7 @@ class releveBUT extends HTMLElement {
 		this.shadow.querySelector(".dateInscription").innerHTML += this.ISOToDate(data.semestre.inscription);
 		let output = `
 			<div>
-				<div class=enteteSemestre>Moyenne&nbsp;${this.boutonHistogrammeNiveau("semestre", "", "semestre")}</div><div class=enteteSemestre>${this.noteColorisee(data.semestre.notes.value)}</div>
+				<div class=enteteSemestre>Moyenne&nbsp;</div><div class=enteteSemestre>${this.noteColorisee(data.semestre.notes.value)}</div>
 				<div class=rang>Rang :</div><div class=rang>${data.semestre.rang.value} / ${data.semestre.rang.total}</div>
 				<div>Max. promo. :</div><div>${data.semestre.notes.max}</div>
 				<div>Moy. promo. :</div><div>${data.semestre.notes.moy}</div>
@@ -889,6 +899,12 @@ class releveBUT extends HTMLElement {
 		let notes = data.semestre.notes;
 		if (notes && notes.value != null && !isNaN(Number(notes.value))) {
 			let classe = Number(notes.value) >= 10 ? "ok" : "ko";
+			/* La carte devient le déclencheur de l'histogramme de la
+			   moyenne générale (même garde que boutonHistogrammeNiveau) */
+			let histo = (this.getAttribute("semestre-id") && config.histogramme);
+			let attrsHisto = histo
+				? ` data-histo-niveau="semestre" role=button tabindex=0 aria-label="Afficher l'histogramme de la moyenne du semestre — promotion"`
+				: "";
 			let position = "";
 			let min = Number(notes.min), moy = Number(notes.moy), max = Number(notes.max);
 			if (!isNaN(min) && !isNaN(max) && max > min) {
@@ -900,24 +916,10 @@ class releveBUT extends HTMLElement {
 					</div>`;
 			}
 			cartes += `
-				<div class="carte carte-${classe}">
+				<div class="carte carte-${classe}${histo ? " carte_cliquable" : ""}"${attrsHisto}>
 					<div class=carte_titre>Moyenne du semestre</div>
 					<div class=carte_valeur>${notes.value}</div>
 					${position}
-				</div>`;
-		}
-
-		/* Carte : ECTS */
-		let ects = data.semestre.ECTS;
-		if (ects) {
-			let acquis = Number(ects.acquis) || 0;
-			let total = Number(ects.total) || 0;
-			let pct = total > 0 ? Math.min(100, Math.round(acquis / total * 100)) : 0;
-			cartes += `
-				<div class="carte ects">
-					<div class=carte_titre>ECTS</div>
-					<div class=carte_valeur>${ects.acquis ?? "-"}<span class=carte_sur> / ${ects.total ?? "-"}</span></div>
-					${total > 0 ? `<div class=barreEcts><div class=barreEcts_remplissage style="width:${pct}%"></div></div>` : ""}
 				</div>`;
 		}
 

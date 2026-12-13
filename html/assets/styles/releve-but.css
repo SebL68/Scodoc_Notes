@@ -516,6 +516,20 @@ section>div.cartesGrille{
 	font-size: 12px;
 	opacity: .8;
 }
+/* Carte moyenne cliquable : ouvre l'histogramme de la moyenne générale */
+.cartesSynthese .carte_cliquable{
+	cursor: pointer;
+	transition: box-shadow .15s ease;
+}
+.cartesSynthese .carte_cliquable:hover,
+.cartesSynthese .carte_cliquable:focus-visible{
+	box-shadow: 0 2px 10px rgb(0 0 0 / .18);
+	outline: none;
+}
+.cartesSynthese .carte_cliquable:focus-visible{
+	outline: 2px solid var(--contenu);
+	outline-offset: 1px;
+}
 
 /* Barre de positionnement de la moyenne dans la promotion */
 .barrePosition{
@@ -548,20 +562,6 @@ section>div.cartesGrille{
 }
 .barrePosition .pointEtudiant.ok{
 	background: var(--releve-succes);
-}
-
-/* Barre de progression des ECTS */
-.barreEcts{
-	height: 6px;
-	border-radius: 3px;
-	background: var(--gris-estompe);
-	margin-top: 10px;
-	overflow: hidden;
-}
-.barreEcts_remplissage{
-	height: 100%;
-	background: var(--releve-succes);
-	border-radius: 3px;
 }
 
 /***************************/
