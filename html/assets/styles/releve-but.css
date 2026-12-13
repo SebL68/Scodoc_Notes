@@ -258,6 +258,96 @@ section>div:nth-child(1){
 .synthese .ue.capitalisee .ue_rang{
 	display: none;
 }
+/* Récapitulatif des moyennes par compétence (UE) : petites vignettes en tête
+   de la liste, chacune rejoint le bloc détaillé correspondant au clic */
+.recapMoyennes{
+	margin: 12px 0 16px;
+}
+.recapMoyennes:empty{
+	display: none;
+}
+.recap_titre{
+	font-size: 12px;
+	text-transform: uppercase;
+	letter-spacing: .5px;
+	opacity: .7;
+	margin-bottom: 8px;
+}
+.recap_lignes{
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+	gap: 8px;
+}
+.recapLigne{
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
+	border: 1px solid var(--gris-estompe);
+	border-left: 4px solid var(--gris-estompe);
+	border-radius: 8px;
+	padding: 8px 12px;
+	background: var(--fond);
+	cursor: pointer;
+	transition: box-shadow .15s ease;
+}
+/* Bordure colorée selon la moyenne, comme les cartes de synthèse */
+.recapLigne.ok{
+	border-left-color: var(--releve-succes);
+}
+.recapLigne.ko{
+	border-left-color: var(--releve-danger);
+}
+.recapLigne:hover,
+.recapLigne:focus-visible{
+	box-shadow: 0 2px 10px rgb(0 0 0 / .18);
+}
+.recapLigne:focus-visible{
+	outline: 2px solid var(--accent);
+	outline-offset: 1px;
+}
+.recapLigne.capitalisee{
+	opacity: .75;
+}
+.recap_haut{
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	align-items: baseline;
+	gap: 2px 8px;
+}
+.recap_code{
+	font-weight: bold;
+	font-size: 13px;
+}
+.recap_code em{
+	font-weight: normal;
+	font-size: 11px;
+	opacity: .7;
+}
+.recap_note{
+	font-size: 20px;
+	font-weight: bold;
+	line-height: 1.2;
+}
+.recap_libelle{
+	font-size: 12px;
+	opacity: .8;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.recap_rang{
+	font-size: 11px;
+	opacity: .6;
+}
+/* Option d'affichage : la ligne Rang des vignettes reste réservée
+   (visibilité masquée) pour ne pas changer leur hauteur */
+.hide_rangs .recap_rang,
+.hide_ue_rangs .recap_rang{
+	visibility: hidden;
+}
+
 /***************/
 /* Evaluations */
 /***************/
@@ -680,7 +770,8 @@ section>div.cartesGrille{
    (hauteur de cette barre mesurée en JS : elle peut passer sur
    plusieurs lignes sur écran étroit) */
 .enOnglets .evaluations>div,
-.enOnglets .sae>div{
+.enOnglets .sae>div,
+.enOnglets .synthese>div{
 	scroll-margin-top: calc(var(--topOnglets, 0px) + var(--hauteurOnglets, 76px));
 }
 

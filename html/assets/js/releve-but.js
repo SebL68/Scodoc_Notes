@@ -46,6 +46,20 @@ class releveBUT extends HTMLElement {
 		cible?.scrollIntoView();
 	}
 
+	/* Comme goTo(), mais pour les blocs UE du récapitulatif des moyennes */
+	goToUE() {
+		let cible = this.getRootNode().querySelector("#UE_" + this.dataset.cible);
+		let composant = this.getRootNode().host;	/* le listener est appelé avec this = l'élément cliqué */
+		/* Mode onglets : activer le panneau qui contient le bloc avant de défiler */
+		if (cible && composant && composant._activerOnglet) {
+			let panneau = cible.closest("section[data-panneau]");
+			if (panneau && !panneau.classList.contains("panneauActif")) {
+				composant._activerOnglet(panneau.dataset.panneau);
+			}
+		}
+		cible?.scrollIntoView();
+	}
+
 	afficherHistogramme() {
 		let idEval = this.parentElement.dataset.id;
 		let noteActuelle = parseInt(this.parentElement.dataset.note);
@@ -449,6 +463,16 @@ class releveBUT extends HTMLElement {
 		this.shadow.querySelectorAll(".btn_histogramme_niveau").forEach(e => {
 			e.addEventListener("click", this.clicHistogrammeNiveau)
 		})
+		/* Récapitulatif des moyennes : chaque ligne rejoint le bloc UE correspondant */
+		this.shadow.querySelectorAll(".recapLigne[data-cible]").forEach(e => {
+			e.addEventListener("click", this.goToUE)
+			e.addEventListener("keydown", ev => {
+				if(ev.key === "Enter" || ev.key === " ") {
+					ev.preventDefault();
+					this.goToUE.call(e);
+				}
+			})
+		})
 		/* Carte moyenne : ouvre l'histogramme de la moyenne générale */
 		this.shadow.querySelectorAll(".carte_cliquable[data-histo-niveau]").forEach(e => {
 			e.addEventListener("click", this.clicHistogrammeNiveau)
@@ -548,6 +572,7 @@ class releveBUT extends HTMLElement {
 					</svg>
 				</div>
 			</div>
+			<div class=recapMoyennes></div>
 			<div class=synthese></div>
 		</section>
 
@@ -1015,6 +1040,9 @@ class releveBUT extends HTMLElement {
 			return a[1].numero - b[1].numero
 		});
 
+		/* Récapitulatif des moyennes : une ligne par compétence (UE) */
+		this._recapMoyennes(fusionUE);
+
 		/* Affichage */
 		fusionUE.forEach(([ue, dataUE]) => {
 			if (dataUE.type == 1) {		// UE Sport / Bonus
@@ -1029,7 +1057,7 @@ class releveBUT extends HTMLElement {
 				`;
 			} else {
 				output += `
-					<div>
+					<div id="UE_${ue.replace(/[^a-zA-Z0-9]/g, "")}">
 						<div class="ue ${dataUE.date_capitalisation?"capitalisee":""}">
 							<h3>
 								${ue}${(dataUE.titre) ? " - " + dataUE.titre : ""}
@@ -1077,6 +1105,49 @@ class releveBUT extends HTMLElement {
 		});
 		this.shadow.querySelector(".synthese").innerHTML = output;
 	}
+
+	/* Récapitulatif des moyennes : une petite vignette par compétence (UE) —
+	   moyenne, rang — en tête de la liste. Chaque vignette est cliquable et
+	   rejoint le bloc détaillé correspondant. Les UE Sport / Bonus (type 1)
+	   n'ont pas de moyenne : elles sont exclues du récapitulatif. */
+	_recapMoyennes(fusionUE) {
+		let zone = this.shadow.querySelector(".recapMoyennes");
+		if(!zone) { return; }
+		let lignes = "";
+		fusionUE.forEach(([ue, dataUE]) => {
+			if (dataUE.type == 1) { return; }
+			let idCible = ue.replace(/[^a-zA-Z0-9]/g, "");
+			let capitalisee = !!dataUE.date_capitalisation;
+
+			/* Moyenne : valeur seule ou objet Scodoc {value, rang, total} */
+			let moyenne = dataUE.moyenne?.value ?? dataUE.moyenne;
+			if(moyenne !== null && typeof moyenne === "object") { moyenne = null; }
+			/* Vignette bordée vert / rouge selon la moyenne, comme les cartes */
+			let valeur = Number(moyenne);
+			let classe = (moyenne !== null && isFinite(valeur)) ? (valeur >= 10 ? " ok" : " ko") : "";
+
+			/* Pas de rang pour les UE capitalisées (comme dans le bloc) */
+			let rang = (!capitalisee && dataUE.moyenne?.rang != null)
+				? `<div class=recap_rang>Rang&nbsp;:&nbsp;${dataUE.moyenne.rang}&nbsp;/&nbsp;${dataUE.moyenne.total}</div>`
+				: "";
+
+			lignes += `
+				<div class="recapLigne${classe}${capitalisee ? " capitalisee" : ""}" data-cible="${idCible}" role=button tabindex=0 aria-label="Aller à la synthèse de ${this.echappe(ue)}${dataUE.titre ? " - " + this.echappe(dataUE.titre) : ""}">
+					<div class=recap_haut>
+						<div class=recap_code>${ue}${capitalisee ? " <em>capitalisée</em>" : ""}</div>
+						<div class=recap_note>${this.noteColorisee(moyenne ?? "-")}</div>
+					</div>
+					<div class=recap_libelle>${dataUE.titre || ""}</div>
+					${rang}
+				</div>`;
+		});
+		zone.innerHTML = lignes
+			? `
+				<div class=recap_titre>Récapitulatif des moyennes</div>
+				<div class=recap_lignes>${lignes}</div>`
+			: "";
+	}
+
 	synthese(data, modules) {
 		let output = "";
 		Object.entries(modules).forEach(([module, dataModule]) => {
