@@ -11,6 +11,9 @@
 	header('Access-Control-Allow-Headers: Authorization');
 	header('Content-type:application/json');
 
+	error_reporting(0);
+	ini_set('display_errors', '0');
+
 /* Debug */
 	/*error_reporting(E_ALL);
 	ini_set('display_errors', '1');*/
