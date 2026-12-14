@@ -408,6 +408,7 @@
 
 			case 'getJustifs':
 				if($user->getStatut() >= PERSONNEL ){ 
+					sanitize($_GET['nip']);
 					$id = $_GET['nip'];
 				} else {
 					$id = $user->getId();
