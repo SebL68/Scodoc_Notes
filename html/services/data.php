@@ -578,6 +578,17 @@
 				if($infoImg[0] * $infoImg[1] > 25000000){
 					returnError("Image trop grande (25 MP maximum).");
 				}
+				/* Types autorisés + octets de fin canoniques : rejette aussi les polyglottes
+				   (une image valide à laquelle on aurait additionné du HTML/JS) */
+				switch($infoImg[2]){
+					case IMAGETYPE_JPEG: $fin = 2; $octetsFin = "\xFF\xD9"; break; /* fin EOI */
+					case IMAGETYPE_PNG: $fin = 8; $octetsFin = "\x49\x45\x4E\x44\xAE\x42\x60\x82"; break; /* chunk IEND + CRC */
+					case IMAGETYPE_GIF: $fin = 1; $octetsFin = "\x3B"; break; /* trailer ';' */
+					default: returnError("Format non supporté : JPEG, PNG ou GIF uniquement.");
+				}
+				if(substr(file_get_contents($tmpName), -$fin) !== $octetsFin){
+					returnError("Le fichier envoyé n'est pas une image valide.");
+				}
 				if(!move_uploaded_file($tmpName, "$path/data/studentsPic/".$user->getId().'.jpg')){
 					$output = [
 						'result' => "Not ok"
