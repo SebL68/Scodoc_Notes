@@ -1,7 +1,22 @@
 <?php
 	if(!isset($path) && $path != ''){
 		$path = realpath($_SERVER['DOCUMENT_ROOT'] . '/..');
-	}	
+	}
+
+	if(session_status() === PHP_SESSION_NONE) {
+		$https = (!empty($_SERVER['HTTPS']) && strtolower($_SERVER['HTTPS']) !== 'off')
+			|| (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https')
+			|| (($_SERVER['SERVER_PORT'] ?? '') == 443);
+
+		session_set_cookie_params([
+			'lifetime' => 0,
+			'path'     => '/',
+			'secure'   => $https,
+			'httponly' => true,
+			'samesite' => 'Lax',
+		]);
+	}
+
 	include_once $path.'/config/config.php';
 
 	if(!isset(Config::$config_version) || Config::$config_version != '1.0.0'){
