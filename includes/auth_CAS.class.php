@@ -73,10 +73,23 @@
 
 			$serverName = strtok($_SERVER['HTTP_HOST'], ':');
 			$href = $_GET['href'] ?? '';
-			$parsed = parse_url($href);
 
-			if( ($parsed['scheme'] ?? '') == 'https' && strcasecmp( $parsed['host'] ?? '', $serverName) === 0) {	// Vérifier qu'on redifige vers le même domaine
-				header('Location: '. $_GET['href']);
+			$valide = $href !== ''
+				&& strpos($href, '\\') === false					// antislash : converti en / par les navigateurs
+				&& strpos($href, '@') === false						// arobase : permet une userinfo trompeuse
+				&& preg_match('/[\x00-\x1F\x7F]/', $href) === 0;	// caractères de contrôle
+
+			if ($valide) {
+				$parsed = parse_url($href);
+				// Vérifier qu'on redirige vers le même domaine, en https, sans userinfo
+				$valide = is_array($parsed)
+					&& ($parsed['scheme'] ?? '') === 'https'
+					&& !isset($parsed['user'])
+					&& strcasecmp($parsed['host'] ?? '', $serverName) === 0;
+			}
+
+			if ($valide) {
+				header('Location: '. $href);
 				exit;
 			} else {
 				exit(
