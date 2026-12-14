@@ -10,6 +10,7 @@
 	header('Access-Control-Allow-Credentials: true');
 	header('Access-Control-Allow-Headers: Authorization');
 	header('Content-type:application/json');
+	header('X-Content-Type-Options: nosniff');
 
 	error_reporting(0);
 	ini_set('display_errors', '0');
@@ -567,7 +568,17 @@
 					];
 					break;
 				}
-				if(!move_uploaded_file($_FILES['image']['tmp_name'], "$path/data/studentsPic/".$user->getId().'.jpg')){
+				/* Le fichier doit être une image, sinon contenu arbitraire refusé */
+				$tmpName = $_FILES['image']['tmp_name'] ?? '';
+				$infoImg = ($tmpName !== '' && is_uploaded_file($tmpName)) ? @getimagesize($tmpName) : false;
+				if($infoImg === false){
+					returnError("Le fichier envoyé n'est pas une image valide.");
+				}
+				/* Garde : 25 MP max */
+				if($infoImg[0] * $infoImg[1] > 25000000){
+					returnError("Image trop grande (25 MP maximum).");
+				}
+				if(!move_uploaded_file($tmpName, "$path/data/studentsPic/".$user->getId().'.jpg')){
 					$output = [
 						'result' => "Not ok"
 					];
