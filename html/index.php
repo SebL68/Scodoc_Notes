@@ -453,6 +453,8 @@
 				   relevé publié (BUT comme DUT), sinon affiché dans la zone statique
 				   au-dessus du relevé. */
 				let message = await fetchData("getReportPageMessage&dep=" + dep);
+				// Les retours à la ligne sont enregistrés en <br> (page admin) : on les remet en \n pour innerText
+				message.message = message.message.replaceAll("<br>", "\n");
 				let remplirMessageStatique = () => {
 					if(message.message) {
 						let zoneMessage = document.querySelector(".depMessage");
