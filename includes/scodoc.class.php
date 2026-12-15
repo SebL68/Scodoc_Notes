@@ -74,7 +74,7 @@ class Scodoc{
 	/************************/
 	/* Accès à l'API Scodoc */
 	/************************/
-	private function Ask_Scodoc($url_query, $options = [], $POSTData = null, $dept = null){
+	public function Ask_Scodoc($url_query, $options = [], $POSTData = null, $dept = null){
 		global $Config;
 		global $path;
 		$scodoc_url = $Config->scodoc_url;
